@@ -1,0 +1,193 @@
+---
+const V = 50304;
+const defaultP = 10240;
+const defaultRc = 0.99;
+
+const initialWork = defaultP / V;
+const initialError = 2 * (1 - defaultRc);
+---
+
+<figure
+  class="article-breakout not-prose border-border my-10 border-y py-6"
+  data-ssx
+  data-ssx-v={V}
+>
+  <div
+    class="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+  >
+    <span class="text-accent font-mono text-[11px] tracking-[0.16em] uppercase">
+      Interactive
+    </span>
+    <figcaption class="text-sm leading-6">
+      Drag the controls to see how the candidate set trades LM-head work against
+      the gradient error bound.
+    </figcaption>
+  </div>
+
+  <div class="mt-6 grid gap-7 sm:grid-cols-2 sm:gap-10">
+    <label class="block">
+      <span class="flex items-baseline justify-between gap-4 text-sm">
+        <span class="text-foreground font-medium">Candidate set size</span>
+        <span class="text-muted-foreground font-mono text-xs">
+          P = <output data-ssx-p-value
+            >{defaultP.toLocaleString("en-US")}</output
+          >
+        </span>
+      </span>
+      <input
+        type="range"
+        min="256"
+        max={V}
+        step="128"
+        value={defaultP}
+        class="accent-accent mt-3 w-full"
+        data-ssx-p
+      />
+      <span
+        class="text-muted-foreground mt-1 flex justify-between font-mono text-[11px]"
+      >
+        <span>256</span>
+        <span>V = {V.toLocaleString("en-US")}</span>
+      </span>
+      <span class="mt-4 flex items-baseline justify-between gap-4 text-sm">
+        <span class="text-muted-foreground">LM-head work vs. full softmax</span>
+        <span class="text-foreground font-mono text-xs">
+          <output data-ssx-work>{(initialWork * 100).toFixed(1)}%</output>
+        </span>
+      </span>
+      <span class="bg-muted mt-2 block h-1.5 overflow-hidden rounded-full">
+        <span
+          class="bg-accent block h-full rounded-full transition-[width] duration-150 motion-reduce:transition-none"
+          data-ssx-work-bar
+          style={`width: ${initialWork * 100}%`}></span>
+      </span>
+    </label>
+
+    <label class="block">
+      <span class="flex items-baseline justify-between gap-4 text-sm">
+        <span class="text-foreground font-medium">Mass on candidates</span>
+        <span class="text-muted-foreground font-mono text-xs">
+          r<sub>C</sub> =
+          <output data-ssx-rc-value>{(defaultRc * 100).toFixed(0)}%</output>
+        </span>
+      </span>
+      <input
+        type="range"
+        min="0.5"
+        max="1"
+        step="0.01"
+        value={defaultRc}
+        class="accent-accent mt-3 w-full"
+        data-ssx-rc
+      />
+      <span
+        class="text-muted-foreground mt-1 flex justify-between font-mono text-[11px]"
+      >
+        <span>50%</span>
+        <span>100%</span>
+      </span>
+      <span class="mt-4 flex items-baseline justify-between gap-4 text-sm">
+        <span class="text-muted-foreground">Gradient L1 error bound</span>
+        <span class="text-foreground font-mono text-xs">
+          <output data-ssx-error>{initialError.toFixed(3)}</output>
+        </span>
+      </span>
+      <span class="bg-muted mt-2 block h-1.5 overflow-hidden rounded-full">
+        <span
+          class="bg-accent block h-full rounded-full transition-[width] duration-150 motion-reduce:transition-none"
+          data-ssx-error-bar
+          style={`width: ${initialError * 100}%`}></span>
+      </span>
+    </label>
+  </div>
+
+  <p
+    class="text-muted-foreground mt-6 text-sm leading-6"
+    aria-live="polite"
+    data-ssx-summary
+  >
+    With P / V = {(initialWork * 100).toFixed(1)}%, the sampled softmax does
+    that fraction of the logit work. The gradient error is at most 2(1 - r<sub
+      >C</sub
+    >) = {initialError.toFixed(3)}.
+  </p>
+</figure>
+
+<script>
+  function formatPercent(value: number, digits = 1): string {
+    return `${(value * 100).toFixed(digits)}%`;
+  }
+
+  function updateExplorer(root: HTMLElement): void {
+    const v = Number(root.dataset.ssxV);
+    const pInput = root.querySelector<HTMLInputElement>("[data-ssx-p]");
+    const rcInput = root.querySelector<HTMLInputElement>("[data-ssx-rc]");
+    const pValue = root.querySelector<HTMLElement>("[data-ssx-p-value]");
+    const rcValue = root.querySelector<HTMLElement>("[data-ssx-rc-value]");
+    const workValue = root.querySelector<HTMLElement>("[data-ssx-work]");
+    const errorValue = root.querySelector<HTMLElement>("[data-ssx-error]");
+    const workBar = root.querySelector<HTMLElement>("[data-ssx-work-bar]");
+    const errorBar = root.querySelector<HTMLElement>("[data-ssx-error-bar]");
+    const summary = root.querySelector<HTMLElement>("[data-ssx-summary]");
+
+    if (
+      !v ||
+      !pInput ||
+      !rcInput ||
+      !pValue ||
+      !rcValue ||
+      !workValue ||
+      !errorValue ||
+      !workBar ||
+      !errorBar ||
+      !summary
+    ) {
+      return;
+    }
+
+    const p = Number(pInput.value);
+    const rc = Number(rcInput.value);
+    const work = p / v;
+    const error = 2 * (1 - rc);
+
+    pValue.textContent = p.toLocaleString("en-US");
+    rcValue.textContent = formatPercent(rc, 0);
+    workValue.textContent = formatPercent(work);
+    errorValue.textContent = error.toFixed(3);
+    workBar.style.width = `${work * 100}%`;
+    errorBar.style.width = `${error * 100}%`;
+    summary.innerHTML = `With P / V = ${formatPercent(work)}, the sampled softmax does that fraction of the logit work. The gradient error is at most 2(1 - r<sub>C</sub>) = ${error.toFixed(3)}.`;
+
+    pInput.setAttribute(
+      "aria-valuetext",
+      `${p.toLocaleString("en-US")} of ${v.toLocaleString("en-US")} candidates`
+    );
+    rcInput.setAttribute(
+      "aria-valuetext",
+      `${formatPercent(rc, 0)} of probability mass on candidates`
+    );
+  }
+
+  function initExplorers(): void {
+    document.querySelectorAll<HTMLElement>("[data-ssx]").forEach(root => {
+      if (root.dataset.ssxBound !== "true") {
+        root.dataset.ssxBound = "true";
+        root
+          .querySelectorAll<HTMLInputElement>("input[type='range']")
+          .forEach(input => {
+            input.addEventListener("input", () => updateExplorer(root));
+          });
+      }
+      updateExplorer(root);
+    });
+  }
+
+  document.addEventListener("astro:page-load", initExplorers);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initExplorers, {
+      once: true,
+    });
+  } else {
+    initExplorers();
+  }
+</script>

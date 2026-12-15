@@ -53,19 +53,19 @@ Most settings live in `astro-paper.config.ts`.
 
 ### Site
 
-| Field                | Description                                                                  |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `url`                | Deployed origin, used for canonical links and the sitemap.                   |
-| `title`              | Site name in the header and as the default page title.                       |
-| `tagline`            | Short focus label shown in the header, homepage, post headers, and OG cards. |
-| `description`        | Default description for pages that do not set their own.                     |
-| `author`             | Default post author.                                                         |
-| `profile`            | Author profile URL, used for the GitHub link and structured data.            |
-| `repo`               | Source repository URL, used for footer source and license links.             |
-| `ogImage`            | Fallback social image in `public/`. Defaults to `default-og.jpg`.            |
-| `lang`, `timezone`   | Language and display timezone. Default to `en` and `UTC`.                    |
-| `dir`                | Text direction. Defaults to `ltr`.                                           |
-| `googleVerification` | Google Search Console verification value.                                    |
+| Field                | Description                                                       |
+| -------------------- | ----------------------------------------------------------------- |
+| `url`                | Deployed origin, used for canonical links and the sitemap.        |
+| `title`              | Site name in the header and as the default page title.            |
+| `tagline`            | Short focus label shown on the homepage and OG cards.             |
+| `description`        | Default description for pages that do not set their own.          |
+| `author`             | Default post author.                                              |
+| `profile`            | Author profile URL, used for the GitHub link and structured data. |
+| `repo`               | Source repository URL, used for footer source and license links.  |
+| `ogImage`            | Fallback social image in `public/`. Defaults to `default-og.jpg`. |
+| `lang`, `timezone`   | Language and display timezone. Default to `en` and `UTC`.         |
+| `dir`                | Text direction. Defaults to `ltr`.                                |
+| `googleVerification` | Google Search Console verification value.                         |
 
 ### Posts and features
 
@@ -73,8 +73,8 @@ Most settings live in `astro-paper.config.ts`.
 `posts.scheduledPostMargin` sets the window in milliseconds within which a
 future-dated post becomes visible.
 
-`features` toggles `dynamicOgImage` (a generated social image per post),
-`showBackButton`, and `editPost`. The `editPost.url` value is prefixed to each
+`features` toggles `dynamicOgImage` (a generated social image per post) and
+`editPost`. The `editPost.url` value is prefixed to each
 post's path to build its "Edit page" link. The fallback `public/default-og.jpg`
 matches the generated `/og.png` card; re-export it if the branding changes.
 
@@ -110,15 +110,15 @@ code blocks, and math display.
 
 ### Navigation and wording
 
-The header shows the site title and tagline beside the primary navigation:
-Writing, About, and GitHub (from `site.profile`). The About page lives at
+The header shows the site title beside the primary navigation: Writing, About,
+and GitHub (from `site.profile`). The About page lives at
 `src/pages/about.astro`. To add a section, create the page under `src/pages/`,
 add a label to `src/i18n/lang/en.ts`, and add a link in
 `src/components/Header.astro`.
 
-All interface text, including navigation labels, homepage intro, About copy, and
-accessibility strings, is in `src/i18n/lang/en.ts`. The footer links to the source
-repository and license notes.
+All interface text, including navigation labels, About copy, and accessibility
+strings, is in `src/i18n/lang/en.ts`. The footer is a compact single row with the
+copyright, license notes, and source repository link.
 
 The site deliberately has no search, archive, or tag pages. Posts are listed on
 the home page, newest first, with pagination. Tags are frontmatter metadata:
@@ -198,8 +198,6 @@ Node versions are declared in three places and should be raised together:
 
 - **Revise a post.** Update the body and set `modDatetime` so the list pages
   reorder and an "Updated" label appears.
-- **Hide a post from listings.** Set `status: unlisted`; the page still builds and
-  can be shared, but it stays out of the home page, sitemap, and post navigation.
 - **Retire a post.** Set `status: draft`; the file and its history remain, and the
   post is removed from every build.
 - **Rename a post.** This changes its URL and breaks existing links. Prefer adding

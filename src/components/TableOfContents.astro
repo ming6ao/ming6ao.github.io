@@ -18,18 +18,15 @@ const t = useTranslations(Astro.currentLocale);
 
 {
   variant === "details" ? (
-    <details class="group border-border bg-muted/30 rounded-md border">
-      <summary class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center justify-between px-4 py-3 font-mono text-[11px] tracking-[0.16em] uppercase select-none [&::-webkit-details-marker]:hidden">
+    <details class="group">
+      <summary class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center justify-between py-2 font-mono text-[11px] tracking-[0.16em] uppercase select-none [&::-webkit-details-marker]:hidden">
         {t.post.onThisPage}
         <span aria-hidden="true" class="text-foreground text-base leading-none">
           <span class="group-open:hidden">+</span>
           <span class="hidden group-open:inline">−</span>
         </span>
       </summary>
-      <nav
-        aria-label={t.post.onThisPage}
-        class="border-border border-t px-4 py-4"
-      >
+      <nav aria-label={t.post.onThisPage} class="pt-2">
         <ul class="border-border space-y-1.5 border-s">
           {headings.map(heading => (
             <li class:list={[heading.depth === 3 ? "ps-6" : "ps-3"]}>

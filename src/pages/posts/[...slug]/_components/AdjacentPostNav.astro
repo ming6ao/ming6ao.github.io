@@ -1,6 +1,4 @@
 ---
-import IconArrowLeft from "@/assets/icons/IconArrowLeft.svg";
-import IconArrowRight from "@/assets/icons/IconArrowRight.svg";
 import { getPostUrl } from "@/utils/getPostPaths";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
@@ -21,22 +19,19 @@ const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);
 ---
 
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
   {
     prevPost && (
       <a
         href={getPostUrl(prevPost.id, prevPost.filePath, locale)}
-        class="group border-border hover:border-accent flex w-full items-start gap-2 rounded-md border p-4 transition-colors"
+        class="group flex flex-col gap-1"
       >
-        <IconArrowLeft class="text-muted-foreground group-hover:text-accent mt-1 inline-block size-4 shrink-0 transition-colors rtl:rotate-180" />
-        <div>
-          <span class="text-muted-foreground font-mono text-[11px] tracking-[0.16em] uppercase">
-            {t.post.previousPost}
-          </span>
-          <div class="text-foreground group-hover:text-accent mt-1 text-sm font-medium transition-colors">
-            {prevPost.title}
-          </div>
-        </div>
+        <span class="text-muted-foreground font-mono text-[11px] tracking-[0.16em] uppercase">
+          {t.post.previousPost}
+        </span>
+        <span class="text-foreground group-hover:text-accent text-sm font-medium transition-colors">
+          {prevPost.title}
+        </span>
       </a>
     )
   }
@@ -44,17 +39,14 @@ const t = useTranslations(locale);
     nextPost && (
       <a
         href={getPostUrl(nextPost.id, nextPost.filePath, locale)}
-        class="group border-border hover:border-accent flex w-full justify-end gap-2 rounded-md border p-4 text-end transition-colors sm:col-start-2"
+        class="group flex flex-col gap-1 sm:items-end sm:text-end"
       >
-        <div>
-          <span class="text-muted-foreground font-mono text-[11px] tracking-[0.16em] uppercase">
-            {t.post.nextPost}
-          </span>
-          <div class="text-foreground group-hover:text-accent mt-1 text-sm font-medium transition-colors">
-            {nextPost.title}
-          </div>
-        </div>
-        <IconArrowRight class="text-muted-foreground group-hover:text-accent mt-1 inline-block size-4 shrink-0 transition-colors rtl:rotate-180" />
+        <span class="text-muted-foreground font-mono text-[11px] tracking-[0.16em] uppercase">
+          {t.post.nextPost}
+        </span>
+        <span class="text-foreground group-hover:text-accent text-sm font-medium transition-colors">
+          {nextPost.title}
+        </span>
       </a>
     )
   }

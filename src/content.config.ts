@@ -13,7 +13,7 @@ const posts = defineCollection({
       pubDatetime: z.date(),
       modDatetime: z.date().optional().nullable(),
       title: z.string(),
-      status: z.enum(["draft", "published", "unlisted"]).default("published"),
+      status: z.enum(["draft", "published"]).default("published"),
       ogImage: image().or(z.string()).optional(),
       description: z.string(),
       tags: z.array(z.string()).default([]),

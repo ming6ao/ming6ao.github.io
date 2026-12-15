@@ -1,5 +1,5 @@
 import type { CollectionEntry } from "astro:content";
-import { isBuildable, isListed } from "./postFilter";
+import { postFilter } from "./postFilter";
 
 type Post = CollectionEntry<"posts">;
 
@@ -10,12 +10,7 @@ function byLastUpdated(a: Post, b: Post) {
   return time(b) - time(a);
 }
 
-/** Posts for listings: published only. */
+/** Published posts, sorted by "last updated" descending. */
 export function getSortedPosts(posts: Post[]) {
-  return posts.filter(isListed).sort(byLastUpdated);
-}
-
-/** Posts for page generation: published and unlisted. */
-export function getBuildablePosts(posts: Post[]) {
-  return posts.filter(isBuildable).sort(byLastUpdated);
+  return posts.filter(postFilter).sort(byLastUpdated);
 }

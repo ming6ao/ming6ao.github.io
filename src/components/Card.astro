@@ -38,7 +38,7 @@ const readingTime = getReadingTime(body);
       <span aria-hidden="true">·</span>
       <span>{readingTime} {t.post.minRead}</span>
     </div>
-    <p class="text-muted-foreground max-w-2xl text-[15px] leading-6">
+    <p class="text-muted-foreground text-[15px] leading-6">
       {description}
     </p>
     {tags.length > 0 && <TagList tags={tags} class="mt-1" />}

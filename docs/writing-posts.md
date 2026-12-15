@@ -1,7 +1,8 @@
 # Writing posts
 
 Posts are Markdown or MDX files in `src/content/posts/`. The file name determines
-the URL, so name files with lowercase words separated by hyphens.
+the URL, so name files with lowercase words separated by hyphens. Use `.md` for
+standard posts and `.mdx` when importing interactive Astro components.
 
 ## Creating a post
 
@@ -31,7 +32,7 @@ skeleton from `.vscode/blog.code-snippets`.
 | `description`  | string  | Yes      | One or two sentences for search results and summaries.                                           |
 | `pubDatetime`  | date    | Yes      | Publication timestamp as an ISO 8601 string with an offset.                                      |
 | `modDatetime`  | date    | No       | Last update. When later than `pubDatetime`, an "Updated" label appears.                          |
-| `status`       | string  | No       | `published` (default), `draft`, or `unlisted`. See below.                                        |
+| `status`       | string  | No       | `published` (default) or `draft`. See below.                                                     |
 | `tags`         | array   | No       | Labels shown on cards and post pages and included in structured data keywords. Defaults to `[]`. |
 | `author`       | string  | No       | Defaults to the site author.                                                                     |
 | `ogImage`      | image   | No       | Overrides the generated social preview image.                                                    |
@@ -50,8 +51,6 @@ Subdirectories become path segments, and a file or directory starting with an
 underscore is ignored.
 
 - `status: draft` removes a post from every build.
-- `status: unlisted` still builds the page, but keeps it out of the home listing,
-  sitemap, and newer/older post navigation.
 - A `pubDatetime` in the future keeps a post out of the production build until
   that time, while the development server still shows it for previewing.
 
@@ -165,6 +164,36 @@ A path such as `/src/assets/images/foo.png` will not resolve in Markdown.
 Every post page includes a collapsible "Cite this post" block with a BibTeX
 entry generated from the title, author, publication year, and URL. No extra
 frontmatter is needed.
+
+## Interactive components
+
+Interactive content uses vanilla Astro components with scoped styles and
+scripts. Put reusable components in `src/components/interactive/` and import
+them from an `.mdx` post:
+
+```mdx
+---
+title: "My post"
+pubDatetime: 2026-10-10T20:30:00-07:00
+description: "A post with an interactive figure."
+---
+
+import MyExplorer from "@/components/interactive/MyExplorer.astro";
+
+<MyExplorer />
+```
+
+Components placed at the top level of a post can use the `article-breakout`
+class, along with `not-prose`, to span the full article column instead of the
+narrower text measure. Keep a readable static fallback in the markup, give
+controls accessible labels, and initialize any client script on
+`astro:page-load` so it continues to work across client-side navigation.
+
+## Layout
+
+The post page is a single reading column with a minimal sticky table of contents
+on large screens and a collapsible version on smaller screens. Site metadata
+lives in frontmatter; the header and footer are intentionally compact.
 
 ## Publishing checklist
 

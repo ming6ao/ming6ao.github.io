@@ -28,7 +28,6 @@ const config: ResolvedAstroPaperConfig = {
   },
   features: {
     dynamicOgImage: userConfig.features?.dynamicOgImage ?? true,
-    showBackButton: userConfig.features?.showBackButton ?? true,
     editPost: userConfig.features?.editPost ?? { enabled: false },
   },
   socials: userConfig.socials ?? [],
