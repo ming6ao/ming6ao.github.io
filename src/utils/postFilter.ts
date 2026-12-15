@@ -22,7 +22,7 @@ export function isBuildable(post: Post) {
   return post.data.status !== "draft" && isDue(post);
 }
 
-/** Only published posts appear in listings, the feed, and the sitemap. */
+/** Only published posts appear in listings and the sitemap. */
 export function isListed(post: Post) {
   return post.data.status === "published" && isDue(post);
 }

@@ -5,9 +5,12 @@ export default defineAstroPaperConfig({
     // User site served at the domain root, so no base path is needed.
     url: "https://ming6ao.github.io",
     title: "ming6ao",
-    description: "Writing on machine learning and the systems that run it.",
+    tagline: "Machine Learning Systems",
+    description:
+      "Machine learning systems: training kernels, GPU efficiency, and the software stack that runs large models.",
     author: "Ming Gao",
     profile: "https://github.com/ming6ao",
+    repo: "https://github.com/ming6ao/ming6ao.github.io",
     ogImage: "default-og.jpg",
     lang: "en",
     timezone: "America/Los_Angeles",
@@ -18,7 +21,6 @@ export default defineAstroPaperConfig({
     scheduledPostMargin: 15 * 60 * 1000,
   },
   features: {
-    lightAndDarkMode: false,
     dynamicOgImage: true,
     showBackButton: true,
     editPost: {
@@ -32,6 +34,11 @@ export default defineAstroPaperConfig({
   // Each name must match an icon in src/assets/icons/socials/.
   // Example: { name: "github", url: "https://github.com/you", linkTitle: "Source on GitHub" }
   socials: [
+    {
+      name: "github",
+      url: "https://github.com/ming6ao",
+      linkTitle: "Ming Gao on GitHub",
+    },
     {
       name: "x",
       url: "https://x.com/ming0gao",

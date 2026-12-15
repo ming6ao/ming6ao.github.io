@@ -1,0 +1,51 @@
+---
+import config from "@/config";
+import { useTranslations } from "@/i18n";
+
+type Props = {
+  title: string;
+  author: string;
+  pubDatetime: Date | string;
+};
+
+const { title, author, pubDatetime } = Astro.props;
+const t = useTranslations(Astro.currentLocale);
+
+const url = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+const year = new Date(pubDatetime).getUTCFullYear();
+const slug =
+  Astro.url.pathname
+    .split("/")
+    .filter(Boolean)
+    .pop()
+    ?.replace(/[^a-z0-9]/gi, "")
+    .toLowerCase() ?? "post";
+const authorKey = config.site.author.toLowerCase().replace(/[^a-z0-9]/g, "");
+const citationKey = `${authorKey}${year}${slug}`;
+
+const bibtex = [
+  `@misc{${citationKey},`,
+  `  author = {${author}},`,
+  `  title = {${title}},`,
+  `  year = {${year}},`,
+  `  howpublished = {\\url{${url}}},`,
+  `  note = {Blog post, ${config.site.title}}`,
+  `}`,
+].join("\n");
+---
+
+<details class="group border-border bg-muted/30 rounded-md border">
+  <summary
+    class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center justify-between px-4 py-3 font-mono text-[11px] tracking-[0.16em] uppercase select-none [&::-webkit-details-marker]:hidden"
+  >
+    <span>{t.post.citePost}</span>
+    <span aria-hidden="true" class="text-foreground text-base leading-none">
+      <span class="group-open:hidden">+</span>
+      <span class="hidden group-open:inline">−</span>
+    </span>
+  </summary>
+  <div class="border-border border-t p-3">
+    <pre
+      class="border-border bg-background text-foreground overflow-x-auto rounded-md border p-3 pr-16 font-mono text-xs leading-5"><code>{bibtex}</code></pre>
+  </div>
+</details>

@@ -16,6 +16,7 @@ const posts = defineCollection({
       status: z.enum(["draft", "published", "unlisted"]).default("published"),
       ogImage: image().or(z.string()).optional(),
       description: z.string(),
+      tags: z.array(z.string()).default([]),
       canonicalURL: z.string().optional(),
       hideEditPost: z.boolean().optional(),
       timezone: z.string().optional(),

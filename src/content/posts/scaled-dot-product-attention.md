@@ -1,16 +1,18 @@
 ---
 title: "Scaled Dot-Product Attention, Step by Step"
-author: Ming6ao
+author: Ming Gao
 pubDatetime: 2026-10-01T19:00:00-07:00
 status: unlisted
+tags:
+  - transformers
+  - attention
+  - math
 description: "A worked walkthrough of scaled dot-product attention: the math, a small numerical example, and a minimal PyTorch implementation."
 ---
 
 Attention is the operation that lets a model look at every position in a sequence while building the representation for one position. This post works through the scaled dot-product variant used in the original transformer, from the motivation to a runnable implementation.
 
 Everything below renders from plain Markdown, so it doubles as a tour of the writing features enabled on this site: math, highlighting, callouts, tables, and diagrams.
-
-## Table of contents
 
 ## The problem attention solves
 

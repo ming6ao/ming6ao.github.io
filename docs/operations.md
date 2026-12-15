@@ -53,17 +53,19 @@ Most settings live in `astro-paper.config.ts`.
 
 ### Site
 
-| Field                | Description                                                           |
-| -------------------- | --------------------------------------------------------------------- |
-| `url`                | Deployed origin, used for canonical links, the sitemap, and the feed. |
-| `title`              | Site name in the header and as the default page title.                |
-| `description`        | Default description for pages that do not set their own.              |
-| `author`             | Default post author.                                                  |
-| `profile`            | Author profile URL for structured data.                               |
-| `ogImage`            | Fallback social image in `public/`. Defaults to `default-og.jpg`.     |
-| `lang`, `timezone`   | Language and display timezone. Default to `en` and `UTC`.             |
-| `dir`                | Text direction. Defaults to `ltr`.                                    |
-| `googleVerification` | Google Search Console verification value.                             |
+| Field                | Description                                                                  |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `url`                | Deployed origin, used for canonical links and the sitemap.                   |
+| `title`              | Site name in the header and as the default page title.                       |
+| `tagline`            | Short focus label shown in the header, homepage, post headers, and OG cards. |
+| `description`        | Default description for pages that do not set their own.                     |
+| `author`             | Default post author.                                                         |
+| `profile`            | Author profile URL, used for the GitHub link and structured data.            |
+| `repo`               | Source repository URL, used for footer source and license links.             |
+| `ogImage`            | Fallback social image in `public/`. Defaults to `default-og.jpg`.            |
+| `lang`, `timezone`   | Language and display timezone. Default to `en` and `UTC`.                    |
+| `dir`                | Text direction. Defaults to `ltr`.                                           |
+| `googleVerification` | Google Search Console verification value.                                    |
 
 ### Posts and features
 
@@ -71,9 +73,12 @@ Most settings live in `astro-paper.config.ts`.
 `posts.scheduledPostMargin` sets the window in milliseconds within which a
 future-dated post becomes visible.
 
-`features` toggles `lightAndDarkMode`, `dynamicOgImage` (a generated social image
-per post), `showBackButton`, and `editPost`. The `editPost.url` value is prefixed
-to each post's path to build its "Edit page" link.
+`features` toggles `dynamicOgImage` (a generated social image per post),
+`showBackButton`, and `editPost`. The `editPost.url` value is prefixed to each
+post's path to build its "Edit page" link. The fallback `public/default-og.jpg`
+matches the generated `/og.png` card; re-export it if the branding changes.
+
+The site is intentionally light-only. There is no theme toggle or dark palette.
 
 ### Social and share links
 
@@ -82,31 +87,51 @@ Both arrays reference an icon by `name`, matching a file in
 `mail`, and `telegram`.
 
 ```ts
-socials: [{ name: "github", url: "https://github.com/ming6ao" }],
+socials: [
+  { name: "github", url: "https://github.com/ming6ao" },
+  { name: "x", url: "https://x.com/ming0gao" },
+],
 shareLinks: [{ name: "x", url: "https://x.com/intent/post?url=" }],
 ```
 
 ### Theme and typography
 
-Colors are CSS custom properties in `src/styles/theme.css`, defined once for light
-mode under `:root` and once for dark mode under `[data-theme="dark"]`. Change
-`--accent` to restyle links and highlights, or `--background` and `--foreground`
-for the base palette. The tokens are registered with Tailwind, so utilities such
-as `text-accent` follow automatically.
+The palette is light-only and defined as CSS custom properties in
+`src/styles/theme.css`. Change `--accent` to restyle links and focus states, or
+`--background`, `--foreground`, `--muted`, and `--border` for the base palette.
+The tokens are registered with Tailwind, so utilities such as `text-accent` and
+`font-mono` follow automatically.
 
+Body text and headings use IBM Plex Sans; code, metadata, labels, and diagrams
+use Google Sans Code. Both fonts are configured in the `fonts` array in
+`astro.config.ts` and preloaded in `src/layouts/Layout.astro`.
 `src/styles/typography.css` overrides the prose styles: headings, links, tables,
 code blocks, and math display.
 
 ### Navigation and wording
 
-The header holds only the site name and the theme toggle, so there is nothing to
-configure there. To add a section, create the page under `src/pages/`, add a label
-to `src/i18n/lang/en.ts`, and add a link in `src/components/Header.astro` beside
-the theme button. All interface text, including button labels and accessibility
-strings, is in that translation file.
+The header shows the site title and tagline beside the primary navigation:
+Writing, About, and GitHub (from `site.profile`). The About page lives at
+`src/pages/about.astro`. To add a section, create the page under `src/pages/`,
+add a label to `src/i18n/lang/en.ts`, and add a link in
+`src/components/Header.astro`.
 
-The site deliberately has no search, tags, or archive pages. Posts are listed on
-the home page, newest first, with pagination.
+All interface text, including navigation labels, homepage intro, About copy, and
+accessibility strings, is in `src/i18n/lang/en.ts`. The footer links to the source
+repository and license notes.
+
+The site deliberately has no search, archive, or tag pages. Posts are listed on
+the home page, newest first, with pagination. Tags are frontmatter metadata:
+they render as labels on cards and post pages and are included in structured data
+keywords.
+
+### Post scripts
+
+Post page interactions live in `src/scripts/` and are wired up by `post.ts` on
+`astro:page-load` so they survive View Transitions: reading progress, heading
+anchor links, code copy buttons, the image lightbox, and the back-to-top button.
+They rely on the markup hooks `#article`, `pre`, `.heading-link`, and
+`[data-button='back-to-top']`.
 
 ### Environment variables
 
@@ -141,8 +166,8 @@ use **Actions → Deploy to GitHub Pages → Run workflow**.
 3. Create the DNS record GitHub requests: a `CNAME` record to `ming6ao.github.io`
    for a subdomain, or `A` records for an apex domain.
 4. Enable **Enforce HTTPS** once the check passes.
-5. Update `site.url` in `astro-paper.config.ts` so canonical links, the sitemap,
-   and the feed match the new address.
+5. Update `site.url` in `astro-paper.config.ts` so canonical links and the
+   sitemap match the new address.
 
 ### Rollbacks
 
@@ -173,7 +198,10 @@ Node versions are declared in three places and should be raised together:
 
 - **Revise a post.** Update the body and set `modDatetime` so the list pages
   reorder and an "Updated" label appears.
-- **Retire a post.** Set `draft: true`; the file and its history remain.
+- **Hide a post from listings.** Set `status: unlisted`; the page still builds and
+  can be shared, but it stays out of the home page, sitemap, and post navigation.
+- **Retire a post.** Set `status: draft`; the file and its history remain, and the
+  post is removed from every build.
 - **Rename a post.** This changes its URL and breaks existing links. Prefer adding
   a redirect over renaming something already shared.
 
@@ -200,8 +228,8 @@ rm -rf node_modules dist .astro
 npm ci && npm run build
 ```
 
-**A post returns 404 after publishing.** Check it is not `draft: true` and that
-its `pubDatetime` is not in the future.
+**A post returns 404 after publishing.** Check its `status` is not `draft` and
+that its `pubDatetime` is not in the future.
 
 **The deploy job fails with a permissions error.** Confirm **Settings → Pages →
 Source** is set to **GitHub Actions**.
