@@ -5,7 +5,6 @@ export interface UIStrings {
     sharePostOn: string;
     sharePostViaEmail: string;
     backToTop: string;
-    goBack: string;
     editPage: string;
     previousPost: string;
     nextPost: string;
@@ -27,7 +26,6 @@ export interface UIStrings {
   home: {
     socialLinks: string;
     writing: string;
-    intro: string;
   };
   about: {
     title: string;

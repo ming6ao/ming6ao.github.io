@@ -28,31 +28,23 @@ const isAbout = currentPath === cleanPath(aboutPath);
 </a>
 
 <header class="app-layout">
-  <div
-    class="border-border flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b py-4 sm:py-5"
-  >
-    <a href={homePath} class="flex items-baseline gap-3 py-1 whitespace-nowrap">
-      <span
-        class="text-xl leading-none font-semibold tracking-tight sm:text-2xl"
-      >
-        {site.title}
-      </span>
-      <span
-        class="text-muted-foreground hidden font-mono text-[10px] tracking-[0.16em] uppercase sm:inline"
-      >
-        {site.tagline}
-      </span>
+  <div class="flex items-center justify-between gap-6 py-5">
+    <a
+      href={homePath}
+      class="text-foreground text-base font-semibold tracking-tight whitespace-nowrap"
+    >
+      {site.title}
     </a>
 
     <nav
       aria-label={t.nav.label}
-      class="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"
+      class="text-muted-foreground flex flex-wrap items-center justify-end gap-x-5 gap-y-1 text-sm"
     >
       <a
         href={homePath}
         class:list={[
           "hover:text-foreground transition-colors",
-          { "active-nav": isHome },
+          { "text-foreground": isHome },
         ]}
         aria-current={isHome ? "page" : undefined}
       >
@@ -62,7 +54,7 @@ const isAbout = currentPath === cleanPath(aboutPath);
         href={aboutPath}
         class:list={[
           "hover:text-foreground transition-colors",
-          { "active-nav": isAbout },
+          { "text-foreground": isAbout },
         ]}
         aria-current={isAbout ? "page" : undefined}
       >

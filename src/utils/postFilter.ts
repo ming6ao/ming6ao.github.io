@@ -17,12 +17,7 @@ function isDue({ data }: Post) {
   );
 }
 
-/** A page is built for every published or unlisted post that is due. */
-export function isBuildable(post: Post) {
+/** Only published posts are built and listed. */
+export function postFilter(post: Post) {
   return post.data.status !== "draft" && isDue(post);
-}
-
-/** Only published posts appear in listings and the sitemap. */
-export function isListed(post: Post) {
-  return post.data.status === "published" && isDue(post);
 }

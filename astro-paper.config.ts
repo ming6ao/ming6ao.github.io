@@ -22,7 +22,6 @@ export default defineAstroPaperConfig({
   },
   features: {
     dynamicOgImage: true,
-    showBackButton: true,
     editPost: {
       enabled: true,
       // Prefixes each post's path in the repository, e.g.

@@ -23,16 +23,8 @@
   }
 }
 
-@utility max-w-app {
-  @apply max-w-5xl;
-}
-
 @utility app-layout {
-  @apply max-w-app mx-auto w-full px-4 sm:px-6;
-}
-
-@utility active-nav {
-  @apply text-foreground decoration-accent underline decoration-2 underline-offset-8;
+  @apply mx-auto w-full px-4 sm:px-6 lg:px-10;
 }
 
 :target {

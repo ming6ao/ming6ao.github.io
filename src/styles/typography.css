@@ -3,8 +3,12 @@
 @layer base {
   /* ===== Override default Tailwind Typography styles ===== */
   .app-prose {
-    @apply prose;
+    @apply prose max-w-none;
     font-family: var(--font-ibm-plex-sans);
+
+    > .article-breakout {
+      width: 100%;
+    }
 
     h1,
     h2,
@@ -15,7 +19,7 @@
     }
 
     h2 {
-      @apply border-border mt-10 border-b pb-2 text-2xl font-semibold tracking-tight;
+      @apply mt-12 text-2xl font-semibold tracking-tight;
     }
 
     h3 {
@@ -52,7 +56,7 @@
     }
 
     img {
-      @apply border-border rounded-sm border;
+      @apply rounded-md;
     }
 
     img[role="button"] {

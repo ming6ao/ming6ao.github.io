@@ -10,6 +10,8 @@ tags:
 description: "How the modded-nanogpt speedrun replaces the full-vocabulary training softmax with a small subset, and why the gradient error stays bounded."
 ---
 
+import SampledSoftmaxExplorer from "@/components/interactive/SampledSoftmaxExplorer.astro";
+
 The language-model head (LM head) scores every word in the vocabulary, so sampled softmax computes the loss over a small subset instead, as in [modded-nanogpt](https://github.com/KellerJordan/modded-nanogpt)'s [sampled_softmax.py](https://github.com/KellerJordan/modded-nanogpt/blob/master/track_1_short/sampled_softmax.py) and [sampled_cross_entropy.py](https://github.com/KellerJordan/modded-nanogpt/blob/master/track_1_short/perf/kernels/sampled_cross_entropy.py). This post derives the gradient error and argues that the saving shrinks as a model grows, because the LM head shrinks as a share of the work.
 
 ## The LM head and its cost
@@ -144,6 +146,8 @@ $$
 $$
 
 The size of the training-gradient mistake is exactly twice the probability mass the model puts outside the candidate set. If the model puts 99% of its mass on the candidates, the error is 0.02.
+
+<SampledSoftmaxExplorer />
 
 ## The model and its candidate set
 

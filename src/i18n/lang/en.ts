@@ -7,7 +7,6 @@ export default {
     sharePostOn: "Share this post on {{platform}}",
     sharePostViaEmail: "Share this post via email",
     backToTop: "Back to top",
-    goBack: "Go back",
     editPage: "Edit page",
     previousPost: "Previous Post",
     nextPost: "Next Post",
@@ -29,8 +28,6 @@ export default {
   home: {
     socialLinks: "Social Links",
     writing: "Writing",
-    intro:
-      "I write about machine learning systems: training kernels, memory-bound operations, GPU efficiency, and the software stack that runs large models.",
   },
   about: {
     title: "About",
