@@ -1,7 +1,7 @@
 # ming6ao.github.io
 
-A personal blog for writing on machine learning and the systems that run it,
-built with
+A personal blog about machine learning systems — training kernels, GPU
+efficiency, and the software stack that runs large models — built with
 [Astro](https://astro.build/) and the [Astro Paper](https://github.com/satnaing/astro-paper)
 theme. Posts are written in Markdown with support for mathematics, highlighted
 code, diagrams, and callouts.
@@ -22,10 +22,10 @@ Node.js 22.12.0 or newer is required.
 
 ## Documentation
 
-| Document                               | Covers                                                                |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| [Writing posts](docs/writing-posts.md) | Frontmatter, slugs, drafts, mathematics, code, diagrams, and callouts |
-| [Operations](docs/operations.md)       | Local development, configuration, deployment, and maintenance         |
+| Document                               | Covers                                                               |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| [Writing posts](docs/writing-posts.md) | Frontmatter, status, tags, mathematics, code, diagrams, and callouts |
+| [Operations](docs/operations.md)       | Local development, configuration, deployment, and maintenance        |
 
 ## Commands
 
@@ -55,7 +55,8 @@ mirrors what the automated checks and the deployment do.
 │   ├── content/posts/          # one file per article, this is where you write
 │   ├── components/             # reusable interface pieces
 │   ├── layouts/                # page shells
-│   ├── pages/                  # routes: home, post pages, feed, generated images
+│   ├── pages/                  # routes: home, about, post pages, generated images
+│   ├── scripts/                # post interactions: progress, copy, lightbox, back-to-top
 │   └── styles/                 # theme colors and typography
 ├── astro-paper.config.ts       # site title, author, social links, features
 └── astro.config.ts             # build configuration and Markdown pipeline

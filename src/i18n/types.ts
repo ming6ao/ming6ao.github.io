@@ -9,24 +9,40 @@ export interface UIStrings {
     editPage: string;
     previousPost: string;
     nextPost: string;
+    onThisPage: string;
+    citePost: string;
+    minRead: string;
   };
   pagination: {
     prev: string;
     next: string;
     page: string;
   };
+  nav: {
+    label: string;
+    writing: string;
+    about: string;
+    github: string;
+  };
   home: {
     socialLinks: string;
+    writing: string;
+    intro: string;
+  };
+  about: {
+    title: string;
+    text: string;
   };
   footer: {
-    copyright: string;
-    allRightsReserved: string;
+    licenseWriting: string;
+    licenseCode: string;
+    source: string;
   };
   a11y: {
     skipToContent: string;
-    toggleTheme: string;
     goToPreviousPage: string;
     goToNextPage: string;
+    tags: string;
   };
   notFound: {
     title: string;

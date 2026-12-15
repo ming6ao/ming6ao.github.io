@@ -1,0 +1,26 @@
+---
+import { useTranslations } from "@/i18n";
+
+type Props = {
+  tags?: string[];
+  class?: string;
+};
+
+const { tags = [], class: className } = Astro.props;
+const t = useTranslations(Astro.currentLocale);
+---
+
+{
+  tags.length > 0 && (
+    <ul
+      class:list={["flex flex-wrap items-center gap-1.5", className]}
+      aria-label={t.a11y.tags}
+    >
+      {tags.map(tag => (
+        <li class="border-border bg-muted/60 text-muted-foreground rounded-full border px-2 py-0.5 font-mono text-[11px] leading-4">
+          {tag}
+        </li>
+      ))}
+    </ul>
+  )
+}

@@ -4,17 +4,26 @@
   /* ===== Override default Tailwind Typography styles ===== */
   .app-prose {
     @apply prose;
+    font-family: var(--font-ibm-plex-sans);
 
     h1,
     h2,
     h3,
     h4,
     th {
-      @apply text-foreground mb-3;
+      @apply text-foreground;
+    }
+
+    h2 {
+      @apply border-border mt-10 border-b pb-2 text-2xl font-semibold tracking-tight;
     }
 
     h3 {
-      @apply italic;
+      @apply mt-8 text-xl font-semibold tracking-tight;
+    }
+
+    h4 {
+      @apply mt-6 font-semibold;
     }
 
     p,
@@ -22,13 +31,12 @@
     ol,
     ul,
     figcaption,
-    table,
-    code {
+    table {
       @apply text-foreground;
     }
 
     a {
-      @apply text-foreground hover:text-accent wrap-break-word decoration-dashed underline-offset-4 focus-visible:no-underline;
+      @apply text-accent hover:text-foreground decoration-accent/40 wrap-break-word underline underline-offset-4 transition-colors;
     }
 
     ul {
@@ -44,29 +52,29 @@
     }
 
     img {
-      @apply border-border mx-auto border;
+      @apply border-border rounded-sm border;
     }
 
     img[role="button"] {
       @apply cursor-zoom-in;
 
       &:focus-visible {
-        @apply outline-2 outline-offset-2 outline-dashed;
+        @apply outline-2 outline-offset-2 outline-solid;
       }
     }
 
     figcaption {
-      @apply opacity-75;
+      @apply text-muted-foreground mt-2 text-sm;
     }
 
     table {
       th,
       td {
-        @apply border-border border p-2;
+        @apply border-border border px-3 py-2;
       }
 
       th {
-        @apply py-1.5;
+        @apply bg-muted/60 py-1.5 font-semibold;
       }
 
       th[align="center"],
@@ -85,16 +93,27 @@
       }
     }
 
+    code,
+    kbd,
+    samp {
+      font-family: var(--font-google-sans-code);
+    }
+
     code {
-      @apply bg-muted/75 text-foreground rounded p-1 wrap-break-word before:content-none after:content-none;
+      @apply bg-muted text-foreground border-border rounded border px-1.5 py-0.5 text-[0.875em] wrap-break-word before:content-none after:content-none;
     }
 
     .astro-code code {
-      @apply flex-[1_0_100%] bg-inherit p-0;
+      @apply flex-[1_0_100%] border-0 bg-inherit p-0 text-inherit;
     }
 
     blockquote {
-      @apply border-s-accent/80 wrap-break-word opacity-80;
+      @apply border-s-accent/70 ps-4 font-normal not-italic;
+    }
+
+    blockquote p:first-of-type::before,
+    blockquote p:last-of-type::after {
+      content: none;
     }
 
     details:not(.callout) {
@@ -102,11 +121,11 @@
     }
 
     summary {
-      @apply focus-visible:outline-accent focus-visible:no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-dashed;
+      @apply focus-visible:outline-accent focus-visible:no-underline focus-visible:outline-2 focus-visible:outline-offset-2;
     }
 
     pre {
-      @apply focus-visible:outline-accent focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-dashed;
+      @apply focus-visible:outline-accent focus-visible:outline-2 focus-visible:outline-offset-2;
     }
 
     /* Math typesetting (remark-math + rehype-katex). Allow long display
@@ -122,27 +141,24 @@
 
   /* ===== Code Blocks & Syntax Highlighting ===== */
   .astro-code {
-    @apply outline-border flex border bg-(--shiki-light-bg) text-(--shiki-light) [&_span]:text-(--shiki-light);
-  }
-
-  html[data-theme="dark"] .astro-code {
-    @apply bg-(--shiki-dark-bg) text-(--shiki-dark) [&_span]:text-(--shiki-dark);
+    @apply border-border flex overflow-x-auto rounded-md border bg-(--shiki-light-bg) p-4 text-sm leading-6 text-(--shiki-light) [&_span]:text-(--shiki-light);
+    font-family: var(--font-google-sans-code);
   }
 
   /* Styles for Shiki transformers */
   /* https://shiki.style/packages/transformers */
   .astro-code {
     .line.diff.add {
-      @apply relative inline-block w-full bg-green-400/20 before:absolute before:-left-3 before:text-green-500 before:content-['+'];
+      @apply relative inline-block w-full bg-green-400/20 before:absolute before:-left-3 before:text-green-600 before:content-['+'];
     }
     .line.diff.remove {
-      @apply relative inline-block w-full bg-red-500/20 before:absolute before:-left-3 before:text-red-500 before:content-['-'];
+      @apply relative inline-block w-full bg-red-500/15 before:absolute before:-left-3 before:text-red-600 before:content-['-'];
     }
     .line.highlighted {
-      @apply inline-block w-full bg-slate-400/20;
+      @apply bg-accent/10 inline-block w-full;
     }
     .highlighted-word {
-      @apply border-border rounded-sm border px-0.5 py-px;
+      @apply border-border bg-muted rounded-sm border px-0.5 py-px;
     }
   }
 }

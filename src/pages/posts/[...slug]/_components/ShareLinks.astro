@@ -31,19 +31,21 @@ const items = await Promise.all(
 
 {
   items.some(({ Icon }) => Icon) && (
-    <div class="flex flex-none flex-col items-center justify-center gap-1 md:items-start">
-      <span class="italic">{t.post.sharePostIntro}</span>
-      <div class="text-center">
+    <div class="flex items-center gap-3">
+      <span class="text-muted-foreground font-mono text-[11px] tracking-[0.16em] uppercase">
+        {t.post.sharePostIntro}
+      </span>
+      <div class="flex items-center gap-1">
         {items.map(({ url, title, Icon }) =>
           Icon ? (
             <LinkButton
               href={`${url}${pageUrl}`}
-              class="scale-90 p-2 hover:rotate-6 sm:p-1"
+              class="p-1.5"
               title={title}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <Icon class="inline-block size-6 scale-125 fill-transparent stroke-current stroke-2 opacity-90 group-hover:fill-transparent sm:scale-110" />
+              <Icon class="inline-block size-5 fill-transparent stroke-current stroke-2" />
               <span class="sr-only">{title}</span>
             </LinkButton>
           ) : null

@@ -3,12 +3,16 @@ interface SiteConfig {
   url: string;
   /** Blog title shown in header and meta tags */
   title: string;
-  /** Short description used in SEO meta and RSS feed */
+  /** Short focus label shown beside the site title and on cards */
+  tagline?: string;
+  /** Short description used in SEO meta tags */
   description: string;
   /** Default post author name */
   author: string;
   /** Author profile URL (used in structured data) */
   profile?: string;
+  /** Source repository URL (used in footer and license links) */
+  repo?: string;
   /** Fallback OG image filename in /public, e.g. "og.jpg" */
   ogImage?: string;
   /** HTML lang attribute, defaults to "en" */
@@ -32,8 +36,6 @@ interface PostsConfig {
 }
 
 interface FeaturesConfig {
-  /** Enable light/dark mode toggle. Defaults to true. */
-  lightAndDarkMode?: boolean;
   /**
    * Generate dynamic OG images per post and provide `/og.png` when the static
    * `public/{site.ogImage}` file is absent. When false, that file is required
@@ -98,6 +100,7 @@ type ResolvedSiteConfig = Required<
     SiteConfig,
     | "url"
     | "title"
+    | "tagline"
     | "description"
     | "author"
     | "lang"
@@ -106,7 +109,7 @@ type ResolvedSiteConfig = Required<
     | "ogImage"
   >
 > &
-  Pick<SiteConfig, "profile" | "googleVerification">;
+  Pick<SiteConfig, "profile" | "repo" | "googleVerification">;
 
 export interface ResolvedAstroPaperConfig {
   site: ResolvedSiteConfig;

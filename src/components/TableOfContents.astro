@@ -1,0 +1,66 @@
+---
+import { useTranslations } from "@/i18n";
+
+type Heading = {
+  depth: number;
+  slug: string;
+  text: string;
+};
+
+type Props = {
+  headings: Heading[];
+  variant?: "sidebar" | "details";
+};
+
+const { headings, variant = "sidebar" } = Astro.props;
+const t = useTranslations(Astro.currentLocale);
+---
+
+{
+  variant === "details" ? (
+    <details class="group border-border bg-muted/30 rounded-md border">
+      <summary class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center justify-between px-4 py-3 font-mono text-[11px] tracking-[0.16em] uppercase select-none [&::-webkit-details-marker]:hidden">
+        {t.post.onThisPage}
+        <span aria-hidden="true" class="text-foreground text-base leading-none">
+          <span class="group-open:hidden">+</span>
+          <span class="hidden group-open:inline">−</span>
+        </span>
+      </summary>
+      <nav
+        aria-label={t.post.onThisPage}
+        class="border-border border-t px-4 py-4"
+      >
+        <ul class="border-border space-y-1.5 border-s">
+          {headings.map(heading => (
+            <li class:list={[heading.depth === 3 ? "ps-6" : "ps-3"]}>
+              <a
+                href={`#${heading.slug}`}
+                class="text-muted-foreground hover:text-foreground block text-sm leading-5 transition-colors"
+              >
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+  ) : (
+    <nav aria-label={t.post.onThisPage}>
+      <p class="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.16em] uppercase">
+        {t.post.onThisPage}
+      </p>
+      <ul class="border-border space-y-1.5 border-s">
+        {headings.map(heading => (
+          <li class:list={[heading.depth === 3 ? "ps-6" : "ps-3"]}>
+            <a
+              href={`#${heading.slug}`}
+              class="text-muted-foreground hover:text-foreground block text-sm leading-5 transition-colors"
+            >
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

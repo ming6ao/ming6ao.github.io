@@ -1,8 +1,12 @@
 ---
 title: "Sampled Softmax: Approximating the Training Loss over a Vocabulary Subset"
-author: Ming6ao
+author: Ming Gao
 pubDatetime: 2026-10-10T20:30:00-07:00
 status: published
+tags:
+  - training
+  - kernels
+  - language-models
 description: "How the modded-nanogpt speedrun replaces the full-vocabulary training softmax with a small subset, and why the gradient error stays bounded."
 ---
 

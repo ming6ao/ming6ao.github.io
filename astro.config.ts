@@ -12,8 +12,6 @@ import sitemap from "@astrojs/sitemap";
 import mermaid from "astro-mermaid";
 import { unified } from "@astrojs/markdown-remark";
 import remarkMath from "remark-math";
-import remarkToc from "remark-toc";
-import remarkCollapse from "remark-collapse";
 import rehypeKatex from "rehype-katex";
 import rehypeCallouts from "rehype-callouts";
 import {
@@ -74,8 +72,6 @@ export default defineConfig({
       remarkPlugins: [
         // Inline and display math via $...$ and $$...$$
         remarkMath,
-        remarkToc,
-        [remarkCollapse, { test: "Table of contents" }],
       ],
       rehypePlugins: [rehypeKatex, rehypeCallouts],
     }),
@@ -96,6 +92,17 @@ export default defineConfig({
   },
   fonts: [
     {
+      // Body text and headings.
+      name: "IBM Plex Sans",
+      cssVariable: "--font-ibm-plex-sans",
+      provider: fontProviders.google(),
+      fallbacks: ["system-ui", "sans-serif"],
+      weights: [400, 500, 600, 700],
+      styles: ["normal"],
+      formats: ["woff", "ttf"],
+    },
+    {
+      // Code, labels, metadata, and diagram text.
       name: "Google Sans Code",
       cssVariable: "--font-google-sans-code",
       provider: fontProviders.google(),

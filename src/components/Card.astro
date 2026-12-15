@@ -2,30 +2,45 @@
 import type { CollectionEntry } from "astro:content";
 import { getPostUrl } from "@/utils/getPostPaths";
 import { toTransitionName } from "@/utils/toTransitionName";
+import { getReadingTime } from "@/utils/readingTime";
+import { useTranslations } from "@/i18n";
 import Datetime from "./Datetime.astro";
+import TagList from "./TagList.astro";
 
 type Props = {
   variant?: "h2" | "h3";
 } & CollectionEntry<"posts">;
 
-const { variant: Heading = "h2", id, data, filePath } = Astro.props;
+const { variant: Heading = "h2", id, data, filePath, body } = Astro.props;
 
-const { title, description, ...props } = data;
+const { title, description, pubDatetime, modDatetime, timezone, tags } = data;
+const t = useTranslations(Astro.currentLocale);
+const readingTime = getReadingTime(body);
 ---
 
-<li class="my-6">
-  <a
-    href={getPostUrl(id, filePath, Astro.currentLocale)}
-    class:list={[
-      "text-accent inline-block text-lg font-medium",
-      "decoration-dashed underline-offset-4 hover:underline",
-      "focus-visible:no-underline focus-visible:underline-offset-0",
-    ]}
-  >
-    <Heading transition:name={toTransitionName(id)}>
-      {title}
-    </Heading>
-  </a>
-  <Datetime {...props} />
-  <p>{description}</p>
+<li class="border-border border-b py-7 first:pt-0 last:border-b-0">
+  <article class="flex flex-col gap-2">
+    <a
+      href={getPostUrl(id, filePath, Astro.currentLocale)}
+      class="group inline-block w-fit"
+    >
+      <Heading
+        transition:name={toTransitionName(id)}
+        class="text-foreground group-hover:text-accent text-lg leading-snug font-semibold tracking-tight transition-colors sm:text-xl"
+      >
+        {title}
+      </Heading>
+    </a>
+    <div
+      class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs"
+    >
+      <Datetime {pubDatetime} {modDatetime} {timezone} />
+      <span aria-hidden="true">·</span>
+      <span>{readingTime} {t.post.minRead}</span>
+    </div>
+    <p class="text-muted-foreground max-w-2xl text-[15px] leading-6">
+      {description}
+    </p>
+    {tags.length > 0 && <TagList tags={tags} class="mt-1" />}
+  </article>
 </li>

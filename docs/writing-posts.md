@@ -10,7 +10,10 @@ the URL, so name files with lowercase words separated by hyphens.
 title: "Scaled Dot-Product Attention, Step by Step"
 pubDatetime: 2026-10-01T19:00:00-07:00
 description: "A worked walkthrough of scaled dot-product attention with a minimal PyTorch implementation."
-draft: false
+status: published
+tags:
+  - transformers
+  - attention
 ---
 ```
 
@@ -22,20 +25,21 @@ skeleton from `.vscode/blog.code-snippets`.
 
 ## Frontmatter reference
 
-| Field          | Type    | Required | Description                                                                |
-| -------------- | ------- | -------- | -------------------------------------------------------------------------- |
-| `title`        | string  | Yes      | Post title, used in the browser tab, cards, the feed, and social previews. |
-| `description`  | string  | Yes      | One or two sentences for search results and summaries.                     |
-| `pubDatetime`  | date    | Yes      | Publication timestamp as an ISO 8601 string with an offset.                |
-| `modDatetime`  | date    | No       | Last update. When later than `pubDatetime`, an "Updated" label appears.    |
-| `draft`        | boolean | No       | Excludes the post from every build.                                        |
-| `author`       | string  | No       | Defaults to the site author.                                               |
-| `ogImage`      | image   | No       | Overrides the generated social preview image.                              |
-| `canonicalURL` | string  | No       | Set when the post was first published elsewhere.                           |
-| `hideEditPost` | boolean | No       | Hides the "Edit page" link for this post.                                  |
-| `timezone`     | string  | No       | Overrides the display timezone for this post's dates.                      |
+| Field          | Type    | Required | Description                                                                                      |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `title`        | string  | Yes      | Post title, used in the browser tab, cards, and social previews.                                 |
+| `description`  | string  | Yes      | One or two sentences for search results and summaries.                                           |
+| `pubDatetime`  | date    | Yes      | Publication timestamp as an ISO 8601 string with an offset.                                      |
+| `modDatetime`  | date    | No       | Last update. When later than `pubDatetime`, an "Updated" label appears.                          |
+| `status`       | string  | No       | `published` (default), `draft`, or `unlisted`. See below.                                        |
+| `tags`         | array   | No       | Labels shown on cards and post pages and included in structured data keywords. Defaults to `[]`. |
+| `author`       | string  | No       | Defaults to the site author.                                                                     |
+| `ogImage`      | image   | No       | Overrides the generated social preview image.                                                    |
+| `canonicalURL` | string  | No       | Set only if the post was first published elsewhere (the original URL).                           |
+| `hideEditPost` | boolean | No       | Hides the "Edit page" link for this post.                                                        |
+| `timezone`     | string  | No       | Overrides the display timezone for this post's dates.                                            |
 
-## URLs, drafts, and scheduling
+## URLs, status, and scheduling
 
 | File                                    | URL                        |
 | --------------------------------------- | -------------------------- |
@@ -43,24 +47,26 @@ skeleton from `.vscode/blog.code-snippets`.
 | `src/content/posts/papers/attention.md` | `/posts/papers/attention/` |
 
 Subdirectories become path segments, and a file or directory starting with an
-underscore is ignored. `draft: true` removes a post from builds. A `pubDatetime`
-in the future keeps a post out of the production build until that time, while the
-development server still shows it for previewing.
+underscore is ignored.
+
+- `status: draft` removes a post from every build.
+- `status: unlisted` still builds the page, but keeps it out of the home listing,
+  sitemap, and newer/older post navigation.
+- A `pubDatetime` in the future keeps a post out of the production build until
+  that time, while the development server still shows it for previewing.
 
 The home page and post list sort by `modDatetime` when present, otherwise by
 `pubDatetime`, newest first.
 
+Reading time is estimated from the post body at roughly 200 words per minute and
+shown on cards and post headers. No frontmatter field is needed.
+
 ## Table of contents
 
-Add a level-two heading with the exact text `Table of contents` where you want the
-list to appear:
-
-```markdown
-## Table of contents
-```
-
-The heading is replaced by a generated list of the post's headings, collapsed
-into a disclosure element.
+A table of contents is generated automatically from the post's level-two and
+level-three headings. Posts with at least two such headings show a sticky sidebar
+on large screens and a collapsible "On this page" panel above the article on
+smaller screens. Do not add a manual `Table of contents` heading.
 
 ## Mathematics
 
@@ -105,8 +111,7 @@ The notation comment is removed from the rendered output.
 
 ## Diagrams
 
-Fence a diagram with `mermaid`. Diagrams render in the browser and follow the
-light and dark theme.
+Fence a diagram with `mermaid`. Diagrams render in the browser.
 
 ````markdown
 ```mermaid
@@ -155,10 +160,18 @@ already compressed.
 
 A path such as `/src/assets/images/foo.png` will not resolve in Markdown.
 
+## Citations
+
+Every post page includes a collapsible "Cite this post" block with a BibTeX
+entry generated from the title, author, publication year, and URL. No extra
+frontmatter is needed.
+
 ## Publishing checklist
 
-1. Give the post a clear `title` and `description`, and set `draft: false`.
+1. Give the post a clear `title`, `description`, and `tags`, and set
+   `status: published` (or leave the default).
 2. Run `npm run build` and check for errors.
 3. Run `npm run preview` and read the post at
-   `http://localhost:4321/posts/<slug>/`, including any math and diagrams.
+   `http://localhost:4321/posts/<slug>/`, including any math, diagrams, and the
+   table of contents.
 4. Commit and push to `main`.
