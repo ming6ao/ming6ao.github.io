@@ -114,11 +114,11 @@ None of TMA, transaction barriers, or WGMMA exists on a T4. T4 kernels use ordin
 
 ## Fit the grid to the matrix
 
-Inside the mainloop, tile sizes control reuse. Around it, launch shape and work assignment decide whether the SMs are actually busy. Figure 5 shows three of the main grid-level levers.
+Inside the mainloop, tile sizes control reuse. Around it, launch shape and work assignment decide whether the SMs are actually busy. Figure 4 shows three of the main grid-level levers.
 
 ![Three grid-level scheduling ideas: an extra output tile creates a mostly idle second wave; grouping the first four launched CTAs into a two-by-two block lets them share both A and B panels; splitting the reduction across K produces partial results that a second kernel combines into C.](/images/gemm/grid-mapping.svg)
 
-_Figure 5. Three grid-level levers: avoid a nearly empty final wave, group launched CTAs so both panels stay hot in L2, and split a long K when the output has too few tiles. Split-K's partials cost workspace and a second reduction._
+_Figure 4. Three grid-level levers: avoid a nearly empty final wave, group launched CTAs so both panels stay hot in L2, and split a long K when the output has too few tiles. Split-K's partials cost workspace and a second reduction._
 
 **Tile shape and waves.** A grid runs in waves, limited by how many CTAs fit on each SM. A nearly empty last wave wastes most of the GPU, while an oversized tile wastes work on the edges of a small or skewed matrix. Tile shape has to fit both the machine and the problem.
 
@@ -145,11 +145,11 @@ The T4 is a useful boundary for this story. It can demonstrate the tiling hierar
 | TMA bulk copies with transaction barriers, and WGMMA                | No                                            | Hopper                                                |
 | Thread-block clusters, multicast TMA, Blackwell `tcgen05`           | No                                            | Hopper and Blackwell                                  |
 
-On Hopper, the CUTLASS design splits a CTA's warps into roles, shown in Figure 4. A **producer warp group** waits for an empty stage and issues TMA copies. A **consumer warp group** waits for full stages, issues Tensor Core work, and releases each stage when compute no longer reads it. The producer's job is mostly addresses and barriers, so it needs little of the accumulator register budget. The consumer's job is to keep the Tensor Cores issuing. Each role can run at its own pace while the ring buffer absorbs the difference.
+On Hopper, the CUTLASS design splits a CTA's warps into roles, shown in Figure 5. A **producer warp group** waits for an empty stage and issues TMA copies. A **consumer warp group** waits for full stages, issues Tensor Core work, and releases each stage when compute no longer reads it. The producer's job is mostly addresses and barriers, so it needs little of the accumulator register budget. The consumer's job is to keep the Tensor Cores issuing. Each role can run at its own pace while the ring buffer absorbs the difference.
 
 ![A producer warp group issues TMA copies into stages of a shared-memory ring. A consumer warp group waits for full stages, issues asynchronous MMA groups, runs the epilogue, and signals empty barriers so the producer can reuse slots.](/images/gemm/warp-specialized.svg)
 
-_Figure 4. Warp specialization on Hopper, simplified. The producer waits on empty stages, TMA fills them and completes the full barriers, and the consumer waits on full stages and releases them after compute. The epilogue runs after the MMA groups finish._
+_Figure 5. Warp specialization on Hopper, simplified. The producer waits on empty stages, TMA fills them and completes the full barriers, and the consumer waits on full stages and releases them after compute. The epilogue runs after the MMA groups finish._
 
 Hopper CUTLASS uses this idea in three related shapes. The basic kernel has one producer group and one consumer group per CTA. The persistent cooperative variant keeps CTAs resident and has two consumer groups split one large output tile between them, so each group needs fewer accumulators. The ping-pong variant gives the two consumer groups different output tiles, letting one group's epilogue overlap the other's matrix multiplication. In the companion's ping-pong lab, two independent consumer streams sharing the compute and epilogue engines cut abstract makespan from 5,857 to 4,633 ticks and raise compute utilization from 69.9% to 88.4%; a longer epilogue widens the gap.
 
