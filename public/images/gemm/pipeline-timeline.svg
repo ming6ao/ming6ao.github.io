@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-labelledby="title desc">
+  <title id="title">Synchronous and pipelined schedules</title>
+  <desc id="desc">In a synchronous schedule, each load includes a bus transfer and a latency tail, and compute waits after every load. In a pipelined ring buffer, several loads are outstanding together, compute runs continuously after the first tile arrives, and the producer later reloads stages as compute frees them.</desc>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="458" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+
+  <!-- Top panel: synchronous -->
+  <text x="32" y="36" font-size="16" font-weight="700" letter-spacing="1.6" fill="#334155">SYNCHRONOUS · ONE BUFFER</text>
+  <text x="32" y="61" font-size="17" fill="#64748b">load, wait out the latency, compute, repeat</text>
+
+  <text x="48" y="108" font-size="16" font-weight="600" fill="#334155">Load</text>
+  <text x="48" y="138" font-size="16" font-weight="600" fill="#334155">Compute</text>
+
+  <!-- iteration 1 -->
+  <rect x="160" y="92" width="161" height="20" rx="4" fill="#dbeafe"/>
+  <rect x="160" y="92" width="46" height="20" rx="4" fill="#2563eb"/>
+  <text x="262" y="107" text-anchor="middle" font-size="13" fill="#1d4ed8">latency tail</text>
+  <rect x="321" y="122" width="68" height="20" rx="4" fill="#16a34a"/>
+  <!-- iteration 2 -->
+  <rect x="389" y="92" width="161" height="20" rx="4" fill="#dbeafe"/>
+  <rect x="389" y="92" width="46" height="20" rx="4" fill="#2563eb"/>
+  <text x="491" y="107" text-anchor="middle" font-size="13" fill="#1d4ed8">latency tail</text>
+  <rect x="550" y="122" width="68" height="20" rx="4" fill="#16a34a"/>
+  <!-- iteration 3 -->
+  <rect x="618" y="92" width="161" height="20" rx="4" fill="#dbeafe"/>
+  <rect x="618" y="92" width="46" height="20" rx="4" fill="#2563eb"/>
+  <text x="720" y="107" text-anchor="middle" font-size="13" fill="#1d4ed8">latency tail</text>
+  <rect x="779" y="122" width="68" height="20" rx="4" fill="#16a34a"/>
+
+  <line x1="28" y1="172" x2="932" y2="172" stroke="#dbe4ef" stroke-width="2" stroke-dasharray="6 7"/>
+
+  <!-- Bottom panel: pipelined -->
+  <text x="32" y="202" font-size="16" font-weight="700" letter-spacing="1.6" fill="#334155">PIPELINED · RING BUFFER</text>
+  <text x="32" y="227" font-size="17" fill="#64748b">the producer runs ahead; compute starts after the first tile and stays busy</text>
+
+  <text x="225" y="246" text-anchor="middle" font-size="14" font-weight="600" fill="#64748b">fill</text>
+  <text x="575" y="246" text-anchor="middle" font-size="14" font-weight="600" fill="#64748b">steady state</text>
+
+  <text x="48" y="267" font-size="16" font-weight="600" fill="#334155">Load</text>
+  <text x="48" y="297" font-size="16" font-weight="600" fill="#334155">Compute</text>
+
+  <!-- outstanding load intervals -->
+  <g fill="#dbeafe" opacity="0.8">
+    <rect x="160" y="252" width="155" height="20" rx="4"/>
+    <rect x="205" y="252" width="155" height="20" rx="4"/>
+    <rect x="250" y="252" width="155" height="20" rx="4"/>
+    <rect x="295" y="252" width="155" height="20" rx="4"/>
+    <rect x="400" y="252" width="155" height="20" rx="4"/>
+    <rect x="485" y="252" width="155" height="20" rx="4"/>
+  </g>
+
+  <!-- bus transfer intervals -->
+  <g fill="#2563eb">
+    <rect x="160" y="252" width="45" height="20" rx="4"/>
+    <rect x="205" y="252" width="45" height="20" rx="4"/>
+    <rect x="250" y="252" width="45" height="20" rx="4"/>
+    <rect x="295" y="252" width="45" height="20" rx="4"/>
+    <rect x="400" y="252" width="45" height="20" rx="4"/>
+    <rect x="485" y="252" width="45" height="20" rx="4"/>
+  </g>
+
+  <!-- continuous compute, divided into k-tiles -->
+  <rect x="315" y="282" width="510" height="20" rx="4" fill="#16a34a"/>
+  <g stroke="#f8fafc" stroke-width="2" opacity="0.85">
+    <line x1="400" y1="282" x2="400" y2="302"/>
+    <line x1="485" y1="282" x2="485" y2="302"/>
+    <line x1="570" y1="282" x2="570" y2="302"/>
+    <line x1="655" y1="282" x2="655" y2="302"/>
+    <line x1="740" y1="282" x2="740" y2="302"/>
+  </g>
+
+  <text x="48" y="332" font-size="16.5" fill="#475569">Several stages are in flight at once. The first burst fills the ring; after that the producer</text>
+  <text x="48" y="356" font-size="16.5" fill="#475569">reloads a stage only after compute releases it. That wait for a free buffer is healthy backpressure.</text>
+
+  <!-- legend -->
+  <rect x="48" y="395" width="18" height="14" rx="3" fill="#2563eb"/>
+  <text x="73" y="407" font-size="15" fill="#475569">transfer on the shared bus</text>
+  <rect x="270" y="395" width="18" height="14" rx="3" fill="#dbeafe"/>
+  <text x="295" y="407" font-size="15" fill="#475569">still in flight (latency)</text>
+  <rect x="470" y="395" width="18" height="14" rx="3" fill="#16a34a"/>
+  <text x="495" y="407" font-size="15" fill="#475569">compute</text>
+  <text x="48" y="437" font-size="14.5" fill="#64748b">Schematic, in abstract time: the bars show ordering and overlap, not measured hardware timings.</text>
+</svg>

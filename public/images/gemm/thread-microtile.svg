@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="title desc">
+  <title id="title">An 8 by 8 thread microtile</title>
+  <desc id="desc">An 8 by 1 fragment from A and a 1 by 8 fragment from B produce an 8 by 8 tile of 64 accumulators. Loading 16 values supports 128 FLOPs, eight FLOPs per loaded value.</desc>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="398" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="30" y="36" font-size="16" font-weight="700" letter-spacing="2" fill="#64748b">THREAD MICROTILE · 8 × 8</text>
+
+  <text x="40" y="62" font-size="16" font-weight="700" fill="#1e3a8a">A fragment: 8 × 1</text>
+  <text x="188" y="62" font-size="16" font-weight="700" fill="#115e59">B fragment: 1 × 8</text>
+
+  <!-- A fragment: one column of 8 cells -->
+  <g fill="#bfdbfe" stroke="#60a5fa" stroke-width="1.5">
+    <rect x="62" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="62" y="138" width="24" height="24" rx="4"/>
+    <rect x="62" y="166" width="24" height="24" rx="4"/>
+    <rect x="62" y="194" width="24" height="24" rx="4"/>
+    <rect x="62" y="222" width="24" height="24" rx="4"/>
+    <rect x="62" y="250" width="24" height="24" rx="4"/>
+    <rect x="62" y="278" width="24" height="24" rx="4"/>
+    <rect x="62" y="306" width="24" height="24" rx="4"/>
+  </g>
+
+  <!-- B fragment: one row of 8 cells -->
+  <g fill="#99f6e4" stroke="#2dd4bf" stroke-width="1.5">
+    <rect x="154" y="74" width="24" height="24" rx="4"/>
+    <rect x="182" y="74" width="24" height="24" rx="4"/>
+    <rect x="210" y="74" width="24" height="24" rx="4"/>
+    <rect x="238" y="74" width="24" height="24" rx="4"/>
+    <rect x="266" y="74" width="24" height="24" rx="4"/>
+    <rect x="294" y="74" width="24" height="24" rx="4"/>
+    <rect x="322" y="74" width="24" height="24" rx="4"/>
+    <rect x="350" y="74" width="24" height="24" rx="4"/>
+  </g>
+
+  <text x="120" y="224" text-anchor="middle" font-size="30" fill="#64748b">×</text>
+
+  <!-- C accumulator microtile: 8 by 8 -->
+  <g fill="#dcfce7" stroke="#86efac" stroke-width="1.5">
+    <!-- highlighted first row -->
+    <rect x="154" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="182" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="210" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="238" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="266" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="294" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="322" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <rect x="350" y="110" width="24" height="24" rx="4" fill="#fde68a" stroke="#f59e0b"/>
+    <!-- remaining rows -->
+    <rect x="154" y="138" width="24" height="24" rx="4"/><rect x="182" y="138" width="24" height="24" rx="4"/><rect x="210" y="138" width="24" height="24" rx="4"/><rect x="238" y="138" width="24" height="24" rx="4"/><rect x="266" y="138" width="24" height="24" rx="4"/><rect x="294" y="138" width="24" height="24" rx="4"/><rect x="322" y="138" width="24" height="24" rx="4"/><rect x="350" y="138" width="24" height="24" rx="4"/>
+    <rect x="154" y="166" width="24" height="24" rx="4"/><rect x="182" y="166" width="24" height="24" rx="4"/><rect x="210" y="166" width="24" height="24" rx="4"/><rect x="238" y="166" width="24" height="24" rx="4"/><rect x="266" y="166" width="24" height="24" rx="4"/><rect x="294" y="166" width="24" height="24" rx="4"/><rect x="322" y="166" width="24" height="24" rx="4"/><rect x="350" y="166" width="24" height="24" rx="4"/>
+    <rect x="154" y="194" width="24" height="24" rx="4"/><rect x="182" y="194" width="24" height="24" rx="4"/><rect x="210" y="194" width="24" height="24" rx="4"/><rect x="238" y="194" width="24" height="24" rx="4"/><rect x="266" y="194" width="24" height="24" rx="4"/><rect x="294" y="194" width="24" height="24" rx="4"/><rect x="322" y="194" width="24" height="24" rx="4"/><rect x="350" y="194" width="24" height="24" rx="4"/>
+    <rect x="154" y="222" width="24" height="24" rx="4"/><rect x="182" y="222" width="24" height="24" rx="4"/><rect x="210" y="222" width="24" height="24" rx="4"/><rect x="238" y="222" width="24" height="24" rx="4"/><rect x="266" y="222" width="24" height="24" rx="4"/><rect x="294" y="222" width="24" height="24" rx="4"/><rect x="322" y="222" width="24" height="24" rx="4"/><rect x="350" y="222" width="24" height="24" rx="4"/>
+    <rect x="154" y="250" width="24" height="24" rx="4"/><rect x="182" y="250" width="24" height="24" rx="4"/><rect x="210" y="250" width="24" height="24" rx="4"/><rect x="238" y="250" width="24" height="24" rx="4"/><rect x="266" y="250" width="24" height="24" rx="4"/><rect x="294" y="250" width="24" height="24" rx="4"/><rect x="322" y="250" width="24" height="24" rx="4"/><rect x="350" y="250" width="24" height="24" rx="4"/>
+    <rect x="154" y="278" width="24" height="24" rx="4"/><rect x="182" y="278" width="24" height="24" rx="4"/><rect x="210" y="278" width="24" height="24" rx="4"/><rect x="238" y="278" width="24" height="24" rx="4"/><rect x="266" y="278" width="24" height="24" rx="4"/><rect x="294" y="278" width="24" height="24" rx="4"/><rect x="322" y="278" width="24" height="24" rx="4"/><rect x="350" y="278" width="24" height="24" rx="4"/>
+    <rect x="154" y="306" width="24" height="24" rx="4"/><rect x="182" y="306" width="24" height="24" rx="4"/><rect x="210" y="306" width="24" height="24" rx="4"/><rect x="238" y="306" width="24" height="24" rx="4"/><rect x="266" y="306" width="24" height="24" rx="4"/><rect x="294" y="306" width="24" height="24" rx="4"/><rect x="322" y="306" width="24" height="24" rx="4"/><rect x="350" y="306" width="24" height="24" rx="4"/>
+  </g>
+
+  <text x="154" y="358" font-size="16" fill="#475569">C microtile: 8 × 8 = 64 accumulators</text>
+  <text x="44" y="378" font-size="15.5" fill="#64748b">Highlighted: one A value contributes to all 8 cells in a row of C.</text>
+
+  <!-- Right: arithmetic -->
+  <rect x="535" y="78" width="385" height="62" rx="12" fill="#ffffff" stroke="#dbe4ef"/>
+  <text x="555" y="116" font-size="20" fill="#0f172a"><tspan font-weight="700">16 loads</tspan> → 64 FMAs = 128 FLOPs</text>
+
+  <rect x="535" y="152" width="385" height="62" rx="12" fill="#ffffff" stroke="#dbe4ef"/>
+  <text x="555" y="190" font-size="20" fill="#0f172a"><tspan font-weight="700">8 FLOPs</tspan> per loaded register value</text>
+
+  <rect x="535" y="226" width="385" height="62" rx="12" fill="#ffffff" stroke="#dbe4ef"/>
+  <text x="555" y="264" font-size="20" fill="#0f172a"><tspan font-weight="700">64 registers</tspan> just for the C tile</text>
+
+  <text x="537" y="322" font-size="16.5" fill="#475569">Bigger microtiles reuse loads more, but leave less</text>
+  <text x="537" y="346" font-size="16.5" fill="#475569">room for other warps, fragments, and prefetch buffers.</text>
+</svg>
