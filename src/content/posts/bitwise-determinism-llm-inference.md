@@ -20,6 +20,10 @@ The short answer is that the arithmetic program changes. Floating-point addition
 
 This post works through each source of variation and the invariant that removes it. The core arithmetic mechanisms are illustrated with small NumPy and PyTorch programs that run on CPU. The programs isolate the arithmetic; they are not models of a particular cuBLAS or FlashAttention kernel. The larger systems evidence comes from the [batch-invariant kernels](https://github.com/thinking-machines-lab/batch_invariant_ops) work and from [Tinker's KL0 report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/).
 
+Run the experiments yourself in a CPU-only notebook with no setup:
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/bitwise-determinism-llm-inference.ipynb)
+
 ## What does determinism mean?
 
 A result is always deterministic relative to a list of inputs. If the list omits the batch size, the kernel version, or the number of GPUs, then changing one of those produces a “different input” by definition. That is technically true and operationally useless.

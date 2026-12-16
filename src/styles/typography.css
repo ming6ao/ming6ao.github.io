@@ -5,6 +5,8 @@
   .app-prose {
     @apply prose max-w-none;
     font-family: var(--font-ibm-plex-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
 
     > .article-breakout {
       width: 100%;
@@ -19,11 +21,11 @@
     }
 
     h2 {
-      @apply mt-12 text-2xl font-semibold tracking-tight;
+      @apply mt-12 text-[1.45rem] leading-[1.4] font-semibold tracking-tight;
     }
 
     h3 {
-      @apply mt-8 text-xl font-semibold tracking-tight;
+      @apply mt-8 text-[1.35rem] leading-[1.4] font-semibold tracking-tight;
     }
 
     h4 {
