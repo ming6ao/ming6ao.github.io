@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">Warp specialization with a shared-memory ring</title>
+  <desc id="desc">A producer warp group waits for empty stages and issues TMA copies. TMA fills shared-memory stages and completes their full barriers. A consumer warp group waits for full stages, issues asynchronous MMA groups to Tensor Cores, runs the epilogue, and releases empty buffers for the producer to reuse.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .box-title { font-size: 22px; font-weight: 700; }
+      .box-sub { font-size: 16px; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="518" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+
+  <!-- Empty-buffer feedback -->
+  <path d="M 850 64 L 850 38 L 82 38 L 82 60" fill="none" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#arrow-orange)"/>
+  <rect x="312" y="20" width="300" height="24" rx="6" fill="#f8fafc"/>
+  <text x="462" y="37" text-anchor="middle" font-size="15.5" font-weight="600" fill="#c2410c">empty barrier: buffer is free to reuse</text>
+
+  <!-- Producer -->
+  <rect x="28" y="64" width="200" height="142" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="128" y="94" text-anchor="middle" class="box-title" fill="#1e3a8a">Producer</text>
+  <text x="128" y="116" text-anchor="middle" class="box-sub">warp group</text>
+  <text x="128" y="146" text-anchor="middle" font-size="16.5" fill="#334155">waits for empty</text>
+  <text x="128" y="168" text-anchor="middle" font-size="16.5" fill="#334155">issues a TMA copy</text>
+  <text x="128" y="190" text-anchor="middle" font-size="16.5" fill="#334155">runs ahead of compute</text>
+
+  <!-- Producer to TMA -->
+  <line x1="128" y1="206" x2="128" y2="294" class="arrow"/>
+  <text x="142" y="238" font-size="15.5" fill="#475569">issue copy</text>
+  <text x="142" y="260" font-size="15.5" fill="#475569">without waiting</text>
+
+  <!-- TMA -->
+  <rect x="28" y="300" width="200" height="112" rx="14" fill="#dbeafe" stroke="#60a5fa" stroke-width="2"/>
+  <text x="128" y="334" text-anchor="middle" class="box-title" fill="#1e3a8a">TMA</text>
+  <text x="128" y="360" text-anchor="middle" font-size="16.5" fill="#334155">copies the tile into</text>
+  <text x="128" y="382" text-anchor="middle" font-size="16.5" fill="#334155">shared memory, then</text>
+  <text x="128" y="402" text-anchor="middle" font-size="16" fill="#334155">completes its full barrier</text>
+
+  <!-- TMA to ring -->
+  <line x1="228" y1="350" x2="276" y2="350" class="arrow"/>
+  <text x="238" y="333" text-anchor="middle" font-size="14.5" fill="#475569">tile lands</text>
+
+  <!-- Shared-memory ring -->
+  <rect x="282" y="64" width="285" height="380" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="424" y="94" text-anchor="middle" class="box-title" fill="#0f172a">Shared-memory ring</text>
+  <text x="424" y="118" text-anchor="middle" class="box-sub">each stage holds one tile</text>
+
+  <g fill="#f0fdfa" stroke="#5eead4" stroke-width="2">
+    <rect x="302" y="140" width="245" height="68" rx="10"/>
+    <rect x="302" y="226" width="245" height="68" rx="10"/>
+    <rect x="302" y="312" width="245" height="68" rx="10"/>
+  </g>
+  <text x="322" y="168" font-size="18" font-weight="700" fill="#115e59">stage 0</text>
+  <text x="322" y="192" font-size="15" fill="#475569">data + full and empty barriers</text>
+  <text x="322" y="254" font-size="18" font-weight="700" fill="#115e59">stage 1</text>
+  <text x="322" y="278" font-size="15" fill="#475569">data + full and empty barriers</text>
+  <text x="322" y="340" font-size="18" font-weight="700" fill="#115e59">stage 2</text>
+  <text x="322" y="364" font-size="15" fill="#475569">data + full and empty barriers</text>
+
+  <text x="424" y="408" text-anchor="middle" font-size="15.5" fill="#475569">full = data has arrived</text>
+  <text x="424" y="431" text-anchor="middle" font-size="15.5" fill="#475569">empty = consumer has released the slot</text>
+
+  <!-- Ring to consumer -->
+  <path d="M 567 162 C 592 162 600 140 622 140" class="arrow"/>
+  <text x="591" y="124" text-anchor="middle" font-size="14" font-weight="600" fill="#475569">wait</text>
+  <text x="591" y="182" text-anchor="middle" font-size="14" font-weight="600" fill="#475569">full</text>
+
+  <!-- Consumer -->
+  <rect x="628" y="64" width="304" height="142" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="648" y="95" class="box-title" fill="#166534">Consumer warp group</text>
+  <text x="648" y="126" font-size="17" fill="#334155">waits for a full stage</text>
+  <text x="648" y="151" font-size="17" fill="#334155">issues async MMA groups</text>
+  <text x="648" y="176" font-size="17" fill="#334155">releases the slot after compute</text>
+
+  <!-- Consumer to compute -->
+  <line x1="780" y1="206" x2="780" y2="254" class="arrow"/>
+  <text x="794" y="236" font-size="15.5" fill="#475569">issue groups</text>
+
+  <!-- Tensor Cores -->
+  <rect x="628" y="260" width="304" height="78" rx="14" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+  <text x="780" y="293" text-anchor="middle" class="box-title" fill="#166534">Tensor Cores</text>
+  <text x="780" y="319" text-anchor="middle" font-size="16.5" fill="#334155">MMAs run asynchronously</text>
+
+  <!-- Compute to epilogue -->
+  <line x1="780" y1="338" x2="780" y2="366" class="arrow"/>
+  <text x="794" y="358" font-size="15" fill="#475569">wait all, then store</text>
+
+  <!-- Epilogue -->
+  <rect x="628" y="372" width="304" height="72" rx="14" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="648" y="402" class="box-title" fill="#c2410c">Epilogue</text>
+  <text x="648" y="427" font-size="16.5" fill="#7c2d12">stage results, coalesce stores</text>
+</svg>

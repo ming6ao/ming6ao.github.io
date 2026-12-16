@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 570" role="img" aria-labelledby="title desc">
+  <title id="title">The GEMM reuse ladder</title>
+  <desc id="desc">A k-slice moves from global memory to shared memory to registers to CUDA or Tensor Cores. A CTA output tile is partitioned into warp tiles and thread microtiles. The epilogue stages results through shared memory before coalesced stores.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .name { font-size: 23px; font-weight: 700; }
+      .body { font-size: 18px; fill: #334155; }
+      .muted { font-size: 17px; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="568" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+
+  <text x="30" y="36" font-size="16" font-weight="700" letter-spacing="2" fill="#64748b">ONE K-SLICE OF THE MAINLOOP</text>
+
+  <!-- Global / L2 -->
+  <rect x="28" y="58" width="205" height="130" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="130" y="93" text-anchor="middle" class="name" fill="#1e3a8a">Global / L2</text>
+  <text x="130" y="124" text-anchor="middle" class="body">A and B panels</text>
+  <text x="130" y="151" text-anchor="middle" class="muted">one fetch per k-slice</text>
+  <text x="130" y="173" text-anchor="middle" class="muted">for the CTA</text>
+
+  <!-- Shared memory -->
+  <rect x="271" y="58" width="205" height="130" rx="14" fill="#f0fdfa" stroke="#5eead4" stroke-width="2"/>
+  <text x="373" y="93" text-anchor="middle" class="name" fill="#115e59">Shared memory</text>
+  <text x="373" y="124" text-anchor="middle" class="body">the CTA tile, held</text>
+  <text x="373" y="151" text-anchor="middle" class="muted">in a ring of stages</text>
+  <text x="373" y="173" text-anchor="middle" class="muted">and reused by all warps</text>
+
+  <!-- Registers -->
+  <rect x="514" y="58" width="205" height="130" rx="14" fill="#fffbeb" stroke="#fcd34d" stroke-width="2"/>
+  <text x="616" y="93" text-anchor="middle" class="name" fill="#92400e">Registers</text>
+  <text x="616" y="124" text-anchor="middle" class="body">warp fragments and</text>
+  <text x="616" y="151" text-anchor="middle" class="muted">thread microtiles; each</text>
+  <text x="616" y="173" text-anchor="middle" class="muted">value reused many times</text>
+
+  <!-- Compute -->
+  <rect x="757" y="58" width="175" height="130" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="844" y="93" text-anchor="middle" class="name" fill="#166534">CUDA /</text>
+  <text x="844" y="119" text-anchor="middle" class="name" fill="#166534">Tensor Cores</text>
+  <text x="844" y="146" text-anchor="middle" class="body">outer products</text>
+  <text x="844" y="170" text-anchor="middle" class="muted">accumulate the C tile</text>
+
+  <line x1="235" y1="123" x2="266" y2="123" class="arrow"/>
+  <line x1="478" y1="123" x2="509" y2="123" class="arrow"/>
+  <line x1="721" y1="123" x2="752" y2="123" class="arrow"/>
+
+  <!-- Hierarchy card -->
+  <rect x="28" y="214" width="904" height="236" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="48" y="246" font-size="21" font-weight="700" fill="#0f172a">The C tile stays in registers for the whole K loop</text>
+  <text x="48" y="272" font-size="16" fill="#475569">Tiles are nested. A larger tile reuses each load more often, but costs registers, shared memory, or parallelism.</text>
+
+  <!-- CTA tile -->
+  <rect x="48" y="300" width="340" height="102" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <rect x="62" y="314" width="150" height="32" rx="6" fill="#ccfbf1" stroke="#5eead4"/>
+  <rect x="224" y="314" width="150" height="32" rx="6" fill="#ccfbf1" stroke="#5eead4"/>
+  <rect x="62" y="356" width="150" height="32" rx="6" fill="#ccfbf1" stroke="#5eead4"/>
+  <rect x="224" y="356" width="150" height="32" rx="6" fill="#ccfbf1" stroke="#5eead4"/>
+  <text x="137" y="336" text-anchor="middle" font-size="16" font-weight="600" fill="#115e59">warp tile</text>
+  <text x="299" y="336" text-anchor="middle" font-size="16" font-weight="600" fill="#115e59">warp tile</text>
+  <text x="137" y="378" text-anchor="middle" font-size="16" font-weight="600" fill="#115e59">warp tile</text>
+  <text x="299" y="378" text-anchor="middle" font-size="16" font-weight="600" fill="#115e59">warp tile</text>
+  <text x="48" y="432" font-size="16" fill="#475569">CTA output tile, partitioned into warp tiles</text>
+
+  <text x="470" y="322" font-size="17" fill="#334155"><tspan font-weight="700" fill="#1e3a8a">CTA tile</tspan> — fewer global fetches, but fewer CTAs</text>
+  <text x="470" y="368" font-size="17" fill="#334155"><tspan font-weight="700" fill="#115e59">Warp tile</tspan> — shared-memory fragments reused across lanes</text>
+  <text x="470" y="414" font-size="17" fill="#334155"><tspan font-weight="700" fill="#92400e">Thread microtile</tspan> — 8 × 8 needs 64 accumulator registers</text>
+
+  <!-- Epilogue strip -->
+  <rect x="28" y="468" width="904" height="78" rx="14" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="48" y="498" font-size="18" fill="#7c2d12"><tspan font-weight="700" fill="#c2410c">Epilogue</tspan> — registers → shared-memory staging → coalesced global stores</text>
+  <text x="48" y="526" font-size="16.5" fill="#9a3412">Scale, accumulate βC, add bias, or apply an activation here so the output never makes a separate pass.</text>
+</svg>

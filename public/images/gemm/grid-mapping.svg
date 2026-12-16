@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="title desc">
+  <title id="title">Mapping a GEMM grid to the GPU</title>
+  <desc id="desc">Three scheduling ideas: a ninth output tile on an eight-SM GPU creates a mostly idle second wave; grouping launched CTAs into a compact two-by-two block helps them share A and B panels in L2; split-K divides a long K reduction into partial results that a second reduction combines.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .panel { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 14.5px; fill: #64748b; }
+      .note { font-size: 14.5px; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="438" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+
+  <!-- Panel 1: wave quantization -->
+  <text x="26" y="38" class="panel">1 · Wave quantization</text>
+  <text x="26" y="62" class="sub">Nine tiles on eight SMs</text>
+
+  <g fill="#dcfce7" stroke="#86efac" stroke-width="1.5">
+    <rect x="30" y="82" width="50" height="34" rx="6"/><rect x="88" y="82" width="50" height="34" rx="6"/><rect x="146" y="82" width="50" height="34" rx="6"/><rect x="204" y="82" width="50" height="34" rx="6"/>
+    <rect x="30" y="124" width="50" height="34" rx="6"/><rect x="88" y="124" width="50" height="34" rx="6"/><rect x="146" y="124" width="50" height="34" rx="6"/><rect x="204" y="124" width="50" height="34" rx="6"/>
+  </g>
+  <g font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">
+    <text x="55" y="104">SM</text><text x="113" y="104">SM</text><text x="171" y="104">SM</text><text x="229" y="104">SM</text>
+    <text x="55" y="146">SM</text><text x="113" y="146">SM</text><text x="171" y="146">SM</text><text x="229" y="146">SM</text>
+  </g>
+  <text x="26" y="184" class="note" font-weight="600">wave 1 · all SMs busy</text>
+
+  <rect x="30" y="202" width="50" height="34" rx="6" fill="#ffedd5" stroke="#fb923c" stroke-width="1.5"/>
+  <text x="55" y="224" text-anchor="middle" font-size="13" font-weight="700" fill="#c2410c">tile 9</text>
+  <g fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4">
+    <rect x="88" y="202" width="50" height="34" rx="6"/><rect x="146" y="202" width="50" height="34" rx="6"/><rect x="204" y="202" width="50" height="34" rx="6"/>
+  </g>
+  <text x="26" y="262" class="note" font-weight="600">wave 2 · mostly idle</text>
+  <text x="26" y="294" class="note">One extra tile nearly doubles the</text>
+  <text x="26" y="316" class="note">time when a grid is one wave deep.</text>
+
+  <line x1="300" y1="24" x2="300" y2="416" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Panel 2: launch order and L2 -->
+  <text x="324" y="38" class="panel">2 · Launch order and L2</text>
+  <text x="324" y="62" class="sub">The first four CTAs launched together</text>
+  <text x="324" y="96" font-size="14" font-weight="700" fill="#334155">linear order</text>
+  <text x="482" y="96" font-size="14" font-weight="700" fill="#334155">2 × 2 grouped order</text>
+
+  <!-- Linear 4x4 grid: first four = top row -->
+  <g stroke="#e2e8f0" stroke-width="1.2" fill="#f1f5f9">
+    <rect x="324" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="352" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="380" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="408" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/>
+    <rect x="324" y="136" width="26" height="26" rx="3"/><rect x="352" y="136" width="26" height="26" rx="3"/><rect x="380" y="136" width="26" height="26" rx="3"/><rect x="408" y="136" width="26" height="26" rx="3"/>
+    <rect x="324" y="164" width="26" height="26" rx="3"/><rect x="352" y="164" width="26" height="26" rx="3"/><rect x="380" y="164" width="26" height="26" rx="3"/><rect x="408" y="164" width="26" height="26" rx="3"/>
+    <rect x="324" y="192" width="26" height="26" rx="3"/><rect x="352" y="192" width="26" height="26" rx="3"/><rect x="380" y="192" width="26" height="26" rx="3"/><rect x="408" y="192" width="26" height="26" rx="3"/>
+  </g>
+  <text x="379" y="240" text-anchor="middle" font-size="14" fill="#475569">same A row</text>
+  <text x="379" y="259" text-anchor="middle" font-size="14" fill="#475569">different B panels</text>
+
+  <!-- Grouped 4x4 grid: first four = top-left 2x2 -->
+  <g stroke="#e2e8f0" stroke-width="1.2" fill="#f1f5f9">
+    <rect x="482" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="510" y="108" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="538" y="108" width="26" height="26" rx="3"/><rect x="566" y="108" width="26" height="26" rx="3"/>
+    <rect x="482" y="136" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="510" y="136" width="26" height="26" rx="3" fill="#fed7aa" stroke="#fb923c"/><rect x="538" y="136" width="26" height="26" rx="3"/><rect x="566" y="136" width="26" height="26" rx="3"/>
+    <rect x="482" y="164" width="26" height="26" rx="3"/><rect x="510" y="164" width="26" height="26" rx="3"/><rect x="538" y="164" width="26" height="26" rx="3"/><rect x="566" y="164" width="26" height="26" rx="3"/>
+    <rect x="482" y="192" width="26" height="26" rx="3"/><rect x="510" y="192" width="26" height="26" rx="3"/><rect x="538" y="192" width="26" height="26" rx="3"/><rect x="566" y="192" width="26" height="26" rx="3"/>
+  </g>
+  <text x="537" y="240" text-anchor="middle" font-size="14" fill="#475569">share both</text>
+  <text x="537" y="259" text-anchor="middle" font-size="14" fill="#475569">A and B panels</text>
+
+  <text x="324" y="292" class="note">A grouped launch creates a compact block of</text>
+  <text x="324" y="314" class="note">output tiles, so panels stay in L2 while several</text>
+  <text x="324" y="336" class="note">CTAs reuse them. No arithmetic changes.</text>
+
+  <line x1="616" y1="24" x2="616" y2="416" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Panel 3: split-K -->
+  <text x="640" y="38" class="panel">3 · Split-K for a small grid</text>
+  <text x="640" y="62" class="sub">Few output tiles, very long K</text>
+
+  <!-- K bar -->
+  <rect x="676" y="88" width="76" height="32" rx="5" fill="#bfdbfe" stroke="#60a5fa"/>
+  <rect x="756" y="88" width="76" height="32" fill="#99f6e4" stroke="#2dd4bf"/>
+  <rect x="836" y="88" width="76" height="32" rx="5" fill="#fde68a" stroke="#f59e0b"/>
+  <text x="714" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">K0</text>
+  <text x="794" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">K1</text>
+  <text x="874" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">K2</text>
+  <text x="916" y="80" text-anchor="end" font-size="14" fill="#64748b">the K reduction</text>
+
+  <line x1="714" y1="122" x2="714" y2="152" class="arrow"/>
+  <line x1="794" y1="122" x2="794" y2="152" class="arrow"/>
+  <line x1="874" y1="122" x2="874" y2="152" class="arrow"/>
+
+  <!-- Partial CTAs -->
+  <rect x="678" y="158" width="72" height="40" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+  <rect x="758" y="158" width="72" height="40" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+  <rect x="838" y="158" width="72" height="40" rx="8" fill="#fffbeb" stroke="#fcd34d"/>
+  <text x="714" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">partial 0</text>
+  <text x="794" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">partial 1</text>
+  <text x="874" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">partial 2</text>
+
+  <!-- Reduction -->
+  <path d="M 714 200 C 714 226 786 218 790 236" class="arrow"/>
+  <path d="M 874 200 C 874 226 802 218 798 236" class="arrow"/>
+  <line x1="794" y1="200" x2="794" y2="230" class="arrow"/>
+  <circle cx="794" cy="252" r="20" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="794" y="260" text-anchor="middle" font-size="24" font-weight="700" fill="#334155">+</text>
+  <line x1="794" y1="272" x2="794" y2="296" class="arrow"/>
+  <rect x="714" y="302" width="160" height="40" rx="8" fill="#dcfce7" stroke="#86efac"/>
+  <text x="794" y="328" text-anchor="middle" font-size="15" font-weight="700" fill="#166534">C output tile</text>
+
+  <text x="640" y="378" class="note">Partials go to workspace; a second kernel</text>
+  <text x="640" y="400" class="note">reduces them. More parallelism, more traffic.</text>
+</svg>
