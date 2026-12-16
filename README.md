@@ -50,6 +50,7 @@ mirrors what the automated checks and the deployment do.
 │   ├── ci.yml                  # lint, format check, and build on pull requests
 │   └── deploy.yml              # build and publish to GitHub Pages on push to main
 ├── docs/                       # documentation
+├── notebooks/                  # runnable Colab companions to posts
 ├── public/                     # static files served as-is
 ├── src/
 │   ├── content/posts/          # one file per article, this is where you write

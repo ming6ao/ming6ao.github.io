@@ -189,6 +189,20 @@ narrower text measure. Keep a readable static fallback in the markup, give
 controls accessible labels, and initialize any client script on
 `astro:page-load` so it continues to work across client-side navigation.
 
+## Runnable notebooks
+
+Runnable companion notebooks live in `notebooks/` and are linked from the post
+with the official Colab badge:
+
+```markdown
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/bitwise-determinism-llm-inference.ipynb)
+```
+
+Keep notebooks self-contained and CPU-only where possible, using packages already
+available in Colab such as NumPy and PyTorch. Execute all cells before committing
+so outputs are visible on GitHub, and update the notebook whenever the post's
+code changes.
+
 ## Layout
 
 The post page is a single reading column with a minimal sticky table of contents
