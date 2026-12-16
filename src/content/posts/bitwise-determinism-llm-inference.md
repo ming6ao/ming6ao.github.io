@@ -43,15 +43,15 @@ It helps to separate several contracts that are often conflated:
 | Train–inference identity, or KL0 | Whether the trainer or the sampler is running                      | Log-probabilities for the same weights and tokens |
 | Cross-platform reproducibility   | Hardware, driver, compiler, library version                        | Everything, including the last bit                |
 
-This post uses **full determinism** to mean request determinism plus fixed-environment KL0: the output depends on the prompt, weights, declared precision, and sampler key, but not on load, scheduling, cache state, parallelism, or which of the two stacks computed the forward pass. Cross-platform bitwise identity is a stronger contract, discussed at the end.
+In this post, **full determinism** means request determinism plus matched-environment KL0; cross-platform bitwise identity is a stronger contract, discussed at the end.
 
-KL0 needs a careful definition. In reinforcement learning, the sampler generates a token $y$ from its distribution, and the trainer assigns that token a probability when forming the loss. Let $p = \pi_{\mathrm{trainer}}(\cdot \mid x)$ and $q = \pi_{\mathrm{sampler}}(\cdot \mid x)$ be the two next-token distributions. Their divergence is
+For KL0, let $p = \pi_{\mathrm{trainer}}(\cdot \mid x)$ and $q = \pi_{\mathrm{sampler}}(\cdot \mid x)$ be the two next-token distributions. Their divergence is
 
 $$
 D_{\mathrm{KL}}(p \,\|\, q) = \sum_v p(v)\,\log\frac{p(v)}{q(v)}.
 $$
 
-For the sampled token $y$, the log-ratio used in an importance weight is $\log p(y \mid x) - \log q(y \mid x)$; the KL is its expectation over tokens drawn from $p$. [Zero train-inference mismatch](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) means $p = q$ for the same weights and input tokens, under a matched numerical configuration and to a stronger standard than an ordinary tolerance: the sampler and trainer produce bitwise-identical log-probabilities, so the true divergence is exactly zero. KL0 does not remove sampling randomness or asynchronous policy lag, so it does not imply identical sampled token sequences when the two sides draw from different keys or weight versions.
+[Zero train-inference mismatch](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) means $p = q$ for the same weights and input tokens under a matched numerical configuration, enforced by bitwise-identical log-probabilities so the true divergence is exactly zero.
 
 > [!IMPORTANT]
 > A bitwise comparison answers “did these executions run the same numerical program?” It does not answer “is that program correct?” A shared bug or a wrong model equation can be perfectly deterministic. Determinism tests and accuracy tests are both necessary.
@@ -88,12 +88,9 @@ The left grouping loses the 1. In the right grouping, $1 + (-2^{24}) = -16{,}777
 
 This is why a neural network's mathematical specification is not a numerical specification. Matrix multiplication, layer normalization, softmax, and attention all contain reductions, and every reduction needs a summation policy. The policy might be left-to-right, pairwise, blocked, or a hardware-specific tensor-core tree. Two policies generally produce different bits, and they can legitimately differ in accuracy as well.
 
-A float64 reference is useful here, but for a different purpose. It tells us how far an answer is from a more accurate one. It does not nominate a winner between two float32 orders. A deterministic system can use a less accurate order as long as it uses that order everywhere.
+A float64 reference is useful here, but for a different purpose. It tells us how far an answer is from a more accurate one. It does not nominate a winner between two float32 orders. A deterministic system can use a less accurate order as long as it uses that order everywhere. More precision narrows the differences between orders but does not remove the need to specify one; a deterministic float32 kernel is preferable to a non-deterministic float64 kernel when the contract is bitwise reproducibility.
 
 Non-associativity is a precondition, not nondeterminism by itself. A fixed-shape kernel that always adds in the same order is deterministic even though another order would produce different bits. The problem begins when the execution schedule chooses the order, which is the subject of the next section.
-
-> [!NOTE]
-> More precision narrows the differences between orders. It does not remove the need to specify an order. A deterministic float32 kernel is preferable to a non-deterministic float64 kernel when the contract is bitwise reproducibility.
 
 ## Root cause 2: the kernel chooses the reduction order
 
@@ -109,7 +106,7 @@ The same issue appears across devices. Tensor parallelism changes GEMM shapes an
 
 ### A toy split reduction
 
-The program below models the scheduling decision directly. A row of 512 float32 values is reduced with more partial sums when the batch is small, as a load balancer might do to occupy idle cores. A second version always reduces fixed-size blocks in a fixed order, regardless of batch size.
+The program models that scheduling decision on a 512-element float32 row: `scheduled_rows` uses more partial sums for small batches, while `canonical_rows` always reduces fixed 32-element blocks left to right.
 
 ```python
 import torch
@@ -161,7 +158,7 @@ scheduled: 1159394921 1159394922 False
 canonical: 1159394926 1159394926 True
 ```
 
-The exact integers depend on the PyTorch build and CPU. The property does not: the scheduled row changes bits when three zero rows join the batch, because its 512-element sum is split into eight pieces instead of two. The canonical row is unchanged because its arithmetic is a function of the row alone: fixed 32-element blocks, combined left to right. It does not use the eight cores as efficiently when the batch is one, which is the trade-off. The toy varies batch size only; stream-K can make the result depend even on where a row sits within the same batch.
+The exact integers depend on the PyTorch build and CPU, but the property does not. The scheduled row changes bits when three zero rows join the batch because its sum is split into eight pieces instead of two. The canonical row is unchanged because its arithmetic depends only on the row, at the cost of using the cores less efficiently when the batch is one. The toy varies batch size only; stream-K can make the result depend even on where a row sits within the same batch.
 
 This is the idea behind [batch-invariant kernels](https://github.com/thinking-machines-lab/batch_invariant_ops): use a fixed arithmetic schedule for a given reduction domain. For a fixed-length reduction, that can mean a fixed tree or a fixed block decomposition with a fixed combine order. When the reduction domain itself can grow, as it does for attention, the policy needs a fixed block width so the per-block arithmetic stays fixed. The next section takes up that case.
 
@@ -195,7 +192,7 @@ In the [Thinking Machines experiments](https://thinkingmachines.ai/blog/defeatin
 
 ### A toy causal attention
 
-The next program uses one query head and specifies blocks by their absolute token positions. It makes two comparisons. First, the same query is evaluated with 32-token “prefill” blocks and with 16-token “decode” blocks. Second, a 96-token sequence is reached after a 74-token cached prefix. The cache and the new suffix are each cut into 16-token blocks starting from their own beginning, so a block boundary falls at token 74. That is what an engine does if it reduces the cached prefix separately from the suffix. After updating the KV cache first, the suffix occupies its normal place in the absolute 16-token grid instead.
+The program models two schedule changes on one query in a 96-token sequence: 32-token prefill blocks versus 16-token decode blocks, and a 74-token cached prefix whose suffix is blocked from its own start rather than from absolute position 74.
 
 ```python
 import math
@@ -260,7 +257,7 @@ The first difference is roughly one ULP of an attention output in this setup, an
 
 The second comparison isolates the cache-boundary problem. With a restarted block table, the query at position 83 reduces keys 0–73 in five blocks and keys 74–83 in a sixth. The canonical path reduces keys in blocks `[0, 16), [16, 32), …, [64, 80), [80, 96)`, masking the last two at position 83. Both compute the same softmax, but they group the additions differently. Updating the KV cache and page table before attention writes the suffix into the existing absolute block grid, so the kernel uses the aligned block table and returns the canonical bits. The final `True` is true by construction; the fix is to make that aligned block table the only one attention sees.
 
-Real attention kernels parallelize the query dimension too, so each query is not computed independently in a Python loop. The invariant is the same: the arithmetic assigned to a query must depend on the query, its prefix, and fixed tile or block geometry—not on which other queries share the launch or where a cache happened to end. Cache-first updates, masked fixed-size blocks, and a fixed merge order provide that property. A GPU kernel must preserve the same arithmetic inside its query tiles; the serial loop here only isolates which additions are being compared.
+Real attention kernels parallelize the query dimension, so the Python loop is not a model of the full kernel. The invariant is the same: the arithmetic must depend on the query, its prefix, and fixed block geometry, not on which queries share a launch or where a cache ended. A GPU kernel must preserve that arithmetic inside its query tiles; the serial loop only isolates the additions being compared.
 
 > [!NOTE]
 > A cache is allowed to remember a result. It is not allowed to change the order used to compute a result. If a prefix-cache hit returns a different value from recomputing the same prefix, the cache has become a hidden numerical input.
@@ -300,7 +297,7 @@ global RNG, batched: 0.7682217955589294
 keyed draws: 0.4550679326057434 0.4550679326057434 True
 ```
 
-The toy is a demonstration of keying, not a recipe for a production sampler. Seeding a fresh generator for every token is expensive, and `seed * 1_000_003 + position` is a weak key derivation. A real system should use a counter-based generator such as Philox and derive its counter from the request key, the token position, and a draw index. The draw index matters for samplers that consume a variable number of random values, such as rejection sampling, speculative decoding, or some multinomial implementations. If the number of draws depends on how many candidates were proposed, the next token's random stream changes unless the logical counter is keyed by `(request_key, position, draw_index)` rather than by call order.
+The toy demonstrates keying; it is not a production sampler. Reseeding per token is expensive, and `seed * 1_000_003 + position` is a weak key derivation. Use a counter-based generator such as Philox keyed by `(request_key, position, draw_index)`. The draw index matters when a sampler consumes a variable number of random values, as rejection sampling, some multinomial samplers, and speculative decoding do; otherwise the next token's stream depends on how many candidates were proposed.
 
 The keyed version still needs a canonical probability path. If top-p sampling forms a cumulative distribution, the summation order over vocabulary entries must be fixed, and the slot where a threshold is crossed must be resolved consistently. Top-k and top-p also require sorting. Sorting probabilities with ties and a non-stable algorithm can assign the cutoff to different token IDs in different implementations. Break ties by token ID, and do the same for greedy argmax when two logits are exactly equal. These rules turn a sampler into a deterministic function of `(prompt, weights, sampling key)` even though its output is intentionally random across keys.
 
@@ -308,28 +305,28 @@ The keyed version still needs a canonical probability path. If top-p sampling fo
 
 Everything above can be solved separately in a trainer and an inference engine, and their outputs can still disagree. The sampler is built for latency at small batches and often uses paged KV caches, fused decoding kernels, speculative decoding, quantized weights, or a different parallelism strategy. The trainer is built for throughput at large token counts and long sequences, with its own fused operations, sharding, activation checkpointing, and accumulation rules. The same model definition becomes two different arithmetic programs.
 
-With $p$ the trainer's distribution and $q$ the sampler's, their mismatch is $D_{\mathrm{KL}}(p \,\|\, q)$ above. If the two logit vectors differ only in their last bits, the KL is tiny but nonzero. The problem is not the magnitude of one token's KL. It is what happens when the mismatch is systematic and enters a training loop. Policy-gradient methods use the ratio
+With $p$ the trainer's distribution and $q$ the sampler's, their mismatch is $D_{\mathrm{KL}}(p \,\|\, q)$ above. For a sampled token $y$, the log-ratio used in an importance weight is $\log p(y \mid x) - \log q(y \mid x)$; the KL is its expectation over tokens drawn from $p$. If the two logit vectors differ only in their last bits, the KL is tiny but nonzero. The problem is not the magnitude of one token's KL. It is what happens when the mismatch is systematic and enters a training loop. Policy-gradient methods use the ratio
 
 $$
 \frac{\pi_{\text{trainer}}(y \mid x)}{\pi_{\text{sampler}}(y \mid x)}
 = \exp\!\left(\log \pi_{\text{trainer}} - \log \pi_{\text{sampler}}\right),
 $$
 
-and a small log-probability error becomes a multiplicative bias in every importance weight. The same mismatch can change which token is greedy at a near-tie. Thinking Machines reported that removing the mismatch in their RL setup kept measured KL at zero; without correction, their earlier runs needed importance weighting to avoid a reward collapse. [Tinker's later report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) says KL0 is enabled for most of its served models, at no extra cost and with negligible throughput impact where it is enabled.
+and a small log-probability error becomes a multiplicative bias in every importance weight. The same mismatch can change which token is greedy at a near-tie. Thinking Machines reported that removing the mismatch in their RL setup kept measured KL at zero; without correction, their earlier runs needed importance weighting to avoid a reward collapse.
 
 A mismatch can enter at several distinct layers:
 
 - **Arithmetic order.** Different GEMM tile sizes, split-K choices, attention kernels, sequence sharding, or batch shapes change the order of a reduction even when the formula is unchanged.
 - **Precision boundaries.** One stack keeps an LM-head output in FP32, while the other rounds it through BF16 before upcasting. One accumulates a reduction in FP32, while the other accumulates in a lower precision. One stores a checkpoint tensor in BF16 that was meant to be FP32.
-- **Operation semantics.** Attention scaling, RoPE positions, causal masks, and sliding-window limits must mean the same thing. Tinker reports finding a sliding-window argument that was off by one: a model's window of $W$ tokens includes the current token, but FlashAttention's `window_size` argument counts tokens to the left, excluding the current one, so the kernel needed $W-1$. The report says variants of the bug appeared in several open-source libraries. The kernel was deterministic and the model was wrong.
+- **Operation semantics.** Attention scaling, RoPE positions, causal masks, and sliding-window limits must mean the same thing. A deterministic kernel with the wrong boundary is still the wrong model.
 - **Adapters and weight loading.** Merging a LoRA adapter into every weight before inference, merging it in a different precision, or forgetting to merge one projection changes the function being evaluated. The tokenizer and chat template are part of this interface too.
 - **Concurrency and defects.** A scheduler that overlaps batch preparation with the current step can race on KV or prefix caches and corrupt state. That is not floating-point rounding at all. It is a correctness bug that appears as an occasional numerical mismatch.
 
-Tinker's KL0 work is useful precisely because it turns all of these into one immediately visible signal. The report describes scheduler race conditions that corrupted KV caches, incorrect sliding-window handling, an extra BF16 truncation at the LM head, and a checkpoint with a parameter subset stored in the wrong precision. A tolerance-based comparison missed some of these; bitwise agreement did not. The lesson is that KL0 is a powerful divergence detector between the sampler's path and the trainer's path, not a correctness oracle. If both stacks share the same wrong mask or checkpoint bug, they can agree bitwise while both are wrong. Correctness still needs independent semantic tests and a high-precision reference.
+Tinker's KL0 work turns all of these into one immediately visible signal. The report describes scheduler races that corrupted KV caches, an extra BF16 truncation at the LM head, and a checkpoint with a parameter subset stored in the wrong precision. It also describes a sliding-window argument that was off by one: a model's window of $W$ tokens includes the current token, while FlashAttention's `window_size` counts tokens to the left, excluding it, so the kernel needed $W-1$. The report says variants appeared in several open-source libraries. A tolerance-based comparison missed some of these; bitwise agreement did not.
 
 ### A toy cross-stack mismatch
 
-The following program takes the same float32 hidden state and LM-head weights and evaluates two paths. The first keeps the FP32 logits. The second rounds the logits through BF16 and casts them back, representing an extra precision boundary in the sampler. It measures the bitwise agreement of log-probabilities, the mean per-token KL computed in float64, and a hand-built near-tie.
+The program computes the same FP32 logits two ways: kept in FP32, or rounded through BF16 to model an extra precision boundary in the sampler. It compares log-probability bits, computes per-token KL in float64, and ends with a hand-built near-tie.
 
 ```python
 import torch
@@ -373,9 +370,9 @@ The operational KL0 gate should therefore be a bitwise comparison of log-probabi
 
 ### What Tinker's KL0 result does and does not claim
 
-The [Tinker report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) is important as an existence proof. It reports bitwise-identical log-probabilities for every token between trainer and sampler for most of its served models, with KL0 enabled by default for a long list of them at no additional cost and with negligible throughput impact where it is enabled. That means the training and inference teams did not merely reduce the average gap; they eliminated it on the supported path.
+The [Tinker report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) is an existence proof. It reports bitwise-identical log-probabilities for every token between trainer and sampler for most of its served models, with KL0 enabled by default for a long list of them at no additional cost and with negligible throughput impact where it is enabled. The two teams did not merely reduce the average gap; they eliminated it on the supported path.
 
-The scope matters. KL0 is reported for the same weights and inputs under a matched numerical configuration on that path. It does not remove sampling randomness: the sampler and trainer can still draw different completions, and asynchronous RL still has nonzero KL because the sampler is behind the trainer, which is policy lag rather than a numerical defect. Service restarts can temporarily put the two sides on different policies. Some architectures remain on the older path because matching them efficiently is harder; the report cites MLA and sliding-window-attention bounded replay as examples, while noting that KL0 is often still implemented internally for correctness. Those architectures show that the invariant is not free everywhere; it is a deliberate engineering choice about where to pay for it.
+The scope matters. KL0 is reported for the same weights and inputs under a matched numerical configuration on that path. It does not remove sampling randomness: the sampler and trainer can still draw different completions, and asynchronous RL still has nonzero KL because the sampler is behind the trainer, which is policy lag rather than a numerical defect. Service restarts can temporarily put the two sides on different policies. Some architectures remain on the older path because matching them efficiently is harder; the report cites MLA and sliding-window-attention bounded replay as examples, while noting that KL0 is often still implemented internally for correctness. The invariant is not free everywhere; it is a deliberate engineering choice about where to pay for it.
 
 ## Making every source an invariant
 
@@ -390,25 +387,17 @@ The fixes are easier to remember as one rule: **every arithmetic and sampling ch
 | Trainer–sampler divergence     | Precision boundaries, fused operations, model semantics, bugs | Same arithmetic on the declared domain                    | Shared or matched kernels; explicit precision map; adapter and checkpoint checks; model-level tests  | Compare per-token log-probability bits during prefill and decode; monitor KL separately                        |
 | Platform and library drift     | Hardware ISA, compiler contractions, transcendental routines  | Same canonical arithmetic on every platform in scope      | Pin the stack, or implement canonical arithmetic for the operations that must match across platforms | Cross-platform bitwise suite if this is part of the contract                                                   |
 
-Several details make the checklist practical.
+Four points are easy to miss in practice.
 
-**Write down the scope and the manifest.** Record the weights hash, tokenizer, adapter state, precision policy, library and driver versions, kernel configuration, and parallelism. “Deterministic” without this record is not a testable claim. If cross-platform identity is required, say so early; it changes which kernels are allowed.
+**Pin the contract and the stack.** Record the weights hash, tokenizer, adapter state, precision policy, library and driver versions, kernel configuration, and parallelism. “Deterministic” without that record is not testable. If cross-platform identity is required, say so early; it changes which kernels are allowed.
 
-**Give every reduction an owner.** RMSNorm, softmax, GEMM, attention, the sampler's cumulative sums, and every collective need a defined order. Batch-invariant kernels can often be built by fixing tile shapes and reduction geometry even when the batch is small, at some cost in utilization. Where a fast path cannot prove the invariant, keep a slower canonical path.
+**Gate on bits, and test schedules rather than seeds.** Use raw-bit equality or a hash of the bit pattern as the pass/fail gate, with ULP distance, absolute error, and KL as diagnostics. Compare the full forward and log-softmax paths, not just the final argmax. Run the same requests with different batch neighbors, sizes, paddings, chunk boundaries, prefix-cache hit patterns, preemption, and supported topologies, including sequence lengths on both sides of every block boundary. For RL, compare sampler and trainer log-probabilities token by token during prefill and every decode step, and include adapter and checkpoint-loading tests.
 
-**Make request state and sampling explicit.** Mask padded positions with explicit position IDs, align KV blocks to absolute sequence positions, and make prefix-cache hits return the same bits as recomputation. Key random draws by request, token position, and draw index; resolve ties by token ID, and use canonical summation and threshold rules for top-k, top-p, and inverse CDF. A cache and a generator should save work or supply randomness, not redefine the arithmetic.
+**Test correctness separately.** KL0 shows that two paths agree, not that either is right. Check masks, positions, adapters, and model equations against a small float64 reference transformer, and check that fast, fused, and sharded paths agree with their unsharded counterparts within an accuracy budget.
 
-**Match meaning before matching bits.** A trainer and sampler that both use the same BF16 LM head but disagree about a sliding-window boundary will not be fixed by a better GEMM. Test model semantics independently: compare logits and hidden states against a simple high-precision reference on tiny inputs, and check masks, positions, and adapters directly.
+**Remember backward and the optimizer.** KL0 constrains the forward distribution. Deterministic training also needs deterministic backward kernels, gradient accumulation, all-reduce order, and optimizer updates. FlashAttention backward, scatter-adds, routing, and gradient reductions are places where atomics or dynamic scheduling may reappear even when the forward pass is clean.
 
-**Gate on bits and diagnose with numbers.** Use `torch.equal` on raw integer views or a hash of the bit pattern for the pass/fail gate. Use maximum ULP distance, maximum absolute error, and KL as diagnostics. Test the full forward path and the log-softmax path, not only the final argmax.
-
-**Test schedules, not just seeds.** Run the same requests with different batch neighbors, batch sizes, paddings, chunk boundaries, prefix-cache hit patterns, preemption, and supported topologies. A useful shape fuzz includes sequence lengths on both sides of every block boundary. For RL, compare sampler and trainer log-probabilities token by token, during prefill and every decode step, and include adapter and checkpoint-loading tests.
-
-**Keep correctness tests separate.** Bitwise agreement cannot catch a bug shared by both stacks, so compare selected small cases against a float64 implementation or a simple reference transformer. Check that the fast kernels, fused operations, and sharded model agree with the unsharded model within an accuracy budget. KL0 is a divergence detector, not a correctness proof.
-
-**Remember backward and the optimizer.** KL0 constrains the forward distribution. Fully deterministic training also needs deterministic backward kernels, gradient accumulation, all-reduce order, and optimizer updates. FlashAttention backward, scatter-adds, routing, and gradient reductions are places where atomics or dynamic scheduling may reappear even when the forward pass is clean.
-
-Performance is the constraint on this whole program, not an afterthought. Fixing a kernel configuration can waste tensor-core work at small batch sizes; fixed-size KV splits can leave latency on the table during decode; avoiding atomics can add a reduction step. The original unoptimized deterministic vLLM experiment in the Thinking Machines post took 55 seconds for a workload that took 26 seconds with the default configuration, and improved to 42 seconds with a better attention kernel. Tinker reports that the cost is negligible for most supported models, while the excluded MLA and sliding-window cases show where it is not free. The pattern is to optimize inside the invariance class—better fixed tiles, persistent kernels, faster canonical combines—rather than letting the scheduler choose a different arithmetic program under load.
+Performance is the constraint on this whole program, not an afterthought. Fixing a kernel configuration can waste tensor-core work at small batch sizes; fixed-size KV splits can leave latency on the table during decode; avoiding atomics can add a reduction step. The original unoptimized deterministic vLLM experiment in the Thinking Machines post took 55 seconds for a workload that took 26 seconds with the default configuration, and improved to 42 seconds with a better attention kernel. Tinker reports that the cost is negligible for most supported models, while the excluded MLA and sliding-window cases show where it is not free. Where a fast path cannot prove the invariant, keep a slower canonical path. The pattern is to optimize inside the invariance class—better fixed tiles, persistent kernels, faster canonical combines—rather than letting the scheduler choose a different arithmetic program under load.
 
 ## What full determinism does not mean
 
@@ -416,4 +405,4 @@ Cross-platform bitwise identity is a different and much more expensive promise. 
 
 Nor does determinism mean that sampling becomes predictable. A deterministic sampler is a pure function of the prompt, weights, sampling parameters, and key. The same key returns the same output under any schedule; different keys still produce different samples. That separation is what makes the random part debuggable without making the model's math unpredictable.
 
-The final point is the one worth keeping. A temperature-zero LLM request is not failing to be deterministic because floating point is inherently random. It is deterministic already for a fixed kernel, fixed shape, and fixed input. It becomes nondeterministic when hidden inputs such as batch size, co-batched requests, sequence chunking, KV-cache state, device topology, RNG position, or the choice of trainer versus sampler enter the arithmetic. Each of those is a design decision. Making it explicit and invariant is how a serving stack moves from “same input usually gives the same answer” to bitwise reproducibility—and how a training stack gets a reliable zero to test against.
+The final point is the one worth keeping. A temperature-zero LLM request is not nondeterministic because floating point is random; for a fixed kernel, shape, and input it is already deterministic. It becomes nondeterministic when hidden inputs—batch shape, co-batched work, sequence chunking, cache state, topology, RNG position, or the training stack—enter the arithmetic. Making those choices explicit and invariant is how serving moves from “usually the same answer” to bitwise reproducibility, and how training gets a trustworthy zero to test against.
