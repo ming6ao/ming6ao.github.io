@@ -8,7 +8,7 @@ tags:
   - serving
   - scheduling
   - gpu
-description: "Batching is worth roughly 16x on a T4. The scheduler that makes batching practical is worth another 2-3x, and it is the part that decides your latency. A roofline argument, a scheduler simulation, and a measurement plan you can run on two free GPUs."
+description: "Batching is worth roughly 16x on a T4. The scheduler that makes batching practical is worth another 2-3x, and it is the part that decides your latency. A roofline argument, a scheduler simulation, and a measurement plan you can run on one free T4."
 ---
 
 Serving a language model one request at a time wastes most of the machine. That is well known. What is less often separated is _why_: how much of the gain comes from putting more work behind the same weight read, and how much comes from the scheduler that decides which work goes there.
@@ -17,7 +17,7 @@ The two numbers are different, and conflating them makes the engineering look ma
 
 Run the experiments yourself:
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-2xt4.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb)
 
 ## A T4 at batch 1 is using 0.5% of itself
 
@@ -81,7 +81,7 @@ Four arms, one request set, one model, fp16:
 | C   | SGLang, `max-running-requests 1`      | none       | scheduler vs kernels  |
 | D   | SGLang, default                       | continuous | the claim             |
 
-The controls that make the comparison defensible: exact output lengths (`ignore_eos`, or `min_new_tokens == max_new_tokens`) so no arm stops early; identical prompt sets with distinct prefixes so the radix cache cannot help; a warmup at each concurrency level because CUDA graphs are captured per batch-size bucket; and medians over repeats with p99 reported separately.
+The controls that make the comparison defensible: exact output lengths (`ignore_eos`, or `min_new_tokens == max_new_tokens`) so no arm stops early; identical prompt sets with distinct prefixes so the radix cache cannot help; a warmup after each server start because CUDA graphs are captured at startup; and medians over repeats with p99 reported separately. All four arms run on a single T4; the notebook takes about five minutes after the one-time install.
 
 The metric that matters is not peak throughput. At maximum concurrency, any arm that fits in memory can saturate the GPU. The metric is **throughput at a fixed latency budget** — goodput — and the shape of the throughput–latency frontier. That is where a scheduler earns its keep: it moves the whole curve, not just the rightmost point.
 
@@ -98,7 +98,7 @@ The metric that matters is not peak throughput. At maximum concurrency, any arm 
 
 - **Compute-bound batches.** Once FLOPs set the step time, another request only adds latency. On a T4 with a 0.6B model you run out of KV memory first; on an H100 with a 70B model you hit the compute wall much sooner.
 - **Prefill-heavy traffic.** Prefill is compute-bound and does not amortize the same way, so long prompts with strict TTFT are a case for prefill/decode disaggregation, not a bigger batch.
-- **Two GPUs over PCIe.** Tensor parallelism all-reduces at every layer boundary, and a T4 pair has no NVLink. Two data-parallel replicas avoid that communication entirely, so the notebook measures both rather than assuming the answer.
+- **Two GPUs over PCIe.** Tensor parallelism all-reduces at every layer boundary, and a T4 pair has no NVLink. For a 0.6B model, two data-parallel replicas avoid that communication entirely. The notebook stays on one T4, which is enough to separate batching from scheduling.
 
 ## Caveats
 
