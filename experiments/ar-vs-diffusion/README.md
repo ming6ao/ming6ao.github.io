@@ -62,6 +62,34 @@ Both run at the same time.
 After the run, copy `/kaggle/working/results` into the notebook output.
 The files are small: comma separated metrics, a manifest, and two checkpoints.
 
+## Kaggle driver notebook
+
+`kaggle_driver.ipynb` runs one seed of the pair and copies the small result
+files into `/kaggle/working/output`. It installs nothing.
+
+1. Upload this folder as a Kaggle dataset and attach the dataset.
+2. Set the accelerator to "GPU T4 x2" and open the notebook.
+3. Run all cells. The default settings use the `full` preset and GPUs `0,1`.
+
+Cell 2 reads its settings from environment variables.
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `DRIVER_PRESET` | `full` | `smoke` for a small run |
+| `DRIVER_GPUS` | `0,1` | `-1` for the CPU |
+| `DRIVER_SEEDS` | `0` | comma separated seeds |
+| `DRIVER_DIGITS` | `2` | operand digit count |
+| `DRIVER_SKIP_DONE` | `1` | skip runs that have `done.json` |
+| `DRIVER_KEEP_CHECKPOINTS` | `0` | `1` keeps `last.pt` for `--resume` |
+| `DRIVER_CODE` | none | path to this folder for a local run |
+| `DRIVER_WORK` | `/kaggle/working` | output root; use a temporary path locally |
+
+The last cell copies four files per run into `output/<arch>/seed<seed>/`:
+`metrics.jsonl`, `manifest.json`, `done.json`, and `worker.log`.
+It also writes `output/results.csv` with one row per evaluation, and
+`output/run_notes.txt` with the command line, the device names, and the times.
+It removes `last.pt` unless `DRIVER_KEEP_CHECKPOINTS` is `1`.
+
 ## Default shapes
 
 | Preset | Layers | Width | Heads | Parameters | Steps |
