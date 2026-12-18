@@ -56,7 +56,7 @@ mirrors what the automated checks and the deployment do.
 │   ├── content/posts/          # one file per article, this is where you write
 │   ├── components/             # reusable interface pieces
 │   ├── layouts/                # page shells
-│   ├── pages/                  # routes: home, about, post pages, generated images
+│   ├── pages/                  # routes: home, post pages, generated images
 │   ├── scripts/                # post interactions: progress, copy, lightbox, back-to-top
 │   └── styles/                 # theme colors and typography
 ├── astro-paper.config.ts       # site title, author, social links, features

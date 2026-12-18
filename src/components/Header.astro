@@ -9,14 +9,12 @@ const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);
 
 const homePath = getRelativeLocaleUrl(locale, "");
-const aboutPath = getRelativeLocaleUrl(locale, "about");
 const githubUrl = site.profile;
 
 const cleanPath = (path: string) => path.replace(/\/+$/, "") || "/";
 const currentPath = cleanPath(Astro.url.pathname);
 const isHome =
   currentPath === cleanPath(homePath) || /^\/\d+$/.test(currentPath);
-const isAbout = currentPath === cleanPath(aboutPath);
 ---
 
 <a
@@ -49,16 +47,6 @@ const isAbout = currentPath === cleanPath(aboutPath);
         aria-current={isHome ? "page" : undefined}
       >
         {t.nav.writing}
-      </a>
-      <a
-        href={aboutPath}
-        class:list={[
-          "hover:text-foreground transition-colors",
-          { "text-foreground": isAbout },
-        ]}
-        aria-current={isAbout ? "page" : undefined}
-      >
-        {t.nav.about}
       </a>
       {
         githubUrl && (

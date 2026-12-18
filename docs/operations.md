@@ -110,14 +110,13 @@ code blocks, and math display.
 
 ### Navigation and wording
 
-The header shows the site title beside the primary navigation: Writing, About,
-and GitHub (from `site.profile`). The About page lives at
-`src/pages/about.astro`. To add a section, create the page under `src/pages/`,
-add a label to `src/i18n/lang/en.ts`, and add a link in
+The header shows the site title beside the primary navigation: Writing and
+GitHub (from `site.profile`). To add a section, create the page under
+`src/pages/`, add a label to `src/i18n/lang/en.ts`, and add a link in
 `src/components/Header.astro`.
 
-All interface text, including navigation labels, About copy, and accessibility
-strings, is in `src/i18n/lang/en.ts`. The footer is a compact single row with the
+All interface text, including navigation labels and accessibility strings, is
+in `src/i18n/lang/en.ts`. The footer is a compact single row with the
 copyright, license notes, and source repository link.
 
 The site deliberately has no search, archive, or tag pages. Posts are listed on
