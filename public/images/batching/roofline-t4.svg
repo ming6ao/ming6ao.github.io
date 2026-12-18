@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 516" role="img" aria-labelledby="title desc">
+  <title id="title">Modeled T4 roofline: throughput and step time versus batch size</title>
+  <desc id="desc">Modeled aggregate throughput rises from 256 tokens per second at batch 1 to 4,137 at batch 64, a 16.2 times gain, while step time rises only from 3.9 to 15.5 milliseconds. Throughput keeps climbing to 4,704 tokens per second at batch 128. The whole useful range stays memory-bound because 16 GB of KV budget allows about 117 thousand tokens or 228 concurrent 512-token sessions, below the compute wall.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#eef2f7"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatchAmber" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#fffbeb"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#f59e0b" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatchRed" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#fef2f2"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f87171" stroke-width="1.6"/>
+    </pattern>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .name { font-size: 22px; font-weight: 700; }
+      .body { font-size: 17px; fill: #334155; }
+      .muted { font-size: 15px; fill: #64748b; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #64748b; }
+      .step { font-size: 15px; font-weight: 700; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .arrowBlue { stroke: #2563eb; stroke-width: 2.5; fill: none; marker-end: url(#arrowBlue); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="514" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+<text x="32" y="36" class="caps" fill="#334155">ROOFLINE FOR QWEN3-0.6B ON A T4 · FP16 · 512-TOKEN CONTEXT</text>
+<text x="32" y="62" fill="#475569" font-size="17">Batch puts more tokens behind one weight read; KV cache traffic grows linearly with batch size.</text>
+<line x1="560" y1="88" x2="588" y2="88" stroke="#2563eb" stroke-width="3.5"/>
+<circle cx="574" cy="88" r="5" fill="#2563eb"/>
+<text x="596" y="93" fill="#334155" font-size="13">aggregate tokens/s (modeled)</text>
+<line x1="770" y1="88" x2="796" y2="88" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 4"/>
+<text x="804" y="93" fill="#334155" font-size="13">step time (ms)</text>
+<line x1="84" y1="404.0" x2="820" y2="404.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="409.0" fill="#64748b" font-size="13" text-anchor="end">0</text>
+<line x1="84" y1="345.6" x2="820" y2="345.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="350.6" fill="#64748b" font-size="13" text-anchor="end">1,000</text>
+<line x1="84" y1="287.2" x2="820" y2="287.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="292.2" fill="#64748b" font-size="13" text-anchor="end">2,000</text>
+<line x1="84" y1="228.8" x2="820" y2="228.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="233.8" fill="#64748b" font-size="13" text-anchor="end">3,000</text>
+<line x1="84" y1="170.4" x2="820" y2="170.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="175.39999999999998" fill="#64748b" font-size="13" text-anchor="end">4,000</text>
+<line x1="84" y1="112.0" x2="820" y2="112.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="74" y="117.0" fill="#64748b" font-size="13" text-anchor="end">5,000</text>
+<line x1="820" y1="404.0" x2="828" y2="404.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="834" y="409.0" fill="#b45309" font-size="13">0</text>
+<line x1="820" y1="306.7" x2="828" y2="306.7" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="834" y="311.6666666666667" fill="#b45309" font-size="13">10 ms</text>
+<line x1="820" y1="209.3" x2="828" y2="209.3" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="834" y="214.33333333333334" fill="#b45309" font-size="13">20 ms</text>
+<line x1="820" y1="112.0" x2="828" y2="112.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="834" y="117.0" fill="#b45309" font-size="13">30 ms</text>
+<line x1="84" y1="404" x2="820" y2="404" stroke="#cbd5e1" stroke-width="1.5"/>
+<line x1="84" y1="112" x2="84" y2="404" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="24" y="188.0" fill="#2563eb" font-size="14" text-anchor="middle" font-weight="700" transform="rotate(-90 24 188)">tokens/s</text>
+<text x="84.0" y="428" fill="#475569" font-size="13" text-anchor="middle">1</text>
+<text x="189.14285714285714" y="428" fill="#475569" font-size="13" text-anchor="middle">2</text>
+<text x="294.2857142857143" y="428" fill="#475569" font-size="13" text-anchor="middle">4</text>
+<text x="399.42857142857144" y="428" fill="#475569" font-size="13" text-anchor="middle">8</text>
+<text x="504.57142857142856" y="428" fill="#475569" font-size="13" text-anchor="middle">16</text>
+<text x="609.7142857142857" y="428" fill="#475569" font-size="13" text-anchor="middle">32</text>
+<text x="714.8571428571429" y="428" fill="#475569" font-size="13" text-anchor="middle">64</text>
+<text x="820.0" y="428" fill="#475569" font-size="13" text-anchor="middle">128</text>
+<text x="452.0" y="456" fill="#475569" font-size="14" text-anchor="middle">batch size (log scale)</text>
+<rect x="686.9" y="112" width="56.0" height="292" fill="#dbeafe" opacity="0.55"/>
+<polyline points="84.0,389.1 189.1,375.5 294.3,351.6 399.4,314.0 504.6,263.7 609.7,209.3 714.9,162.4 820.0,129.3" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linejoin="round"/>
+<polyline points="84.0,366.0 189.1,364.2 294.3,360.6 399.4,353.5 504.6,339.2 609.7,310.6 714.9,253.4 820.0,139.1" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round"/>
+<circle cx="84.0" cy="389.1" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="94.0" y="394.0582095313886" fill="#1d4ed8" font-size="12.5" font-weight="700">256</text>
+<circle cx="84.0" cy="366.0" r="4" fill="#d97706"/>
+<circle cx="189.1" cy="375.5" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<circle cx="189.1" cy="364.2" r="4" fill="#d97706"/>
+<circle cx="294.3" cy="351.6" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="294.2857142857143" y="339.61160969788045" fill="#1d4ed8" font-size="12.5" text-anchor="middle" font-weight="700">897</text>
+<circle cx="294.3" cy="360.6" r="4" fill="#d97706"/>
+<circle cx="399.4" cy="314.0" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="399.42857142857144" y="302.0328472539529" fill="#1d4ed8" font-size="12.5" text-anchor="middle" font-weight="700">1,541</text>
+<circle cx="399.4" cy="353.5" r="4" fill="#d97706"/>
+<circle cx="504.6" cy="263.7" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="504.57142857142856" y="251.7210322129992" fill="#1d4ed8" font-size="12.5" text-anchor="middle" font-weight="700">2,402</text>
+<circle cx="504.6" cy="339.2" r="4" fill="#d97706"/>
+<circle cx="609.7" cy="209.3" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="609.7142857142857" y="197.27300041796283" fill="#1d4ed8" font-size="12.5" text-anchor="middle" font-weight="700">3,334</text>
+<circle cx="609.7" cy="310.6" r="4" fill="#d97706"/>
+<circle cx="714.9" cy="162.4" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="714.8571428571429" y="150.38207840439497" fill="#1d4ed8" font-size="12.5" text-anchor="middle" font-weight="700">4,137</text>
+<circle cx="714.9" cy="253.4" r="4" fill="#d97706"/>
+<circle cx="820.0" cy="129.3" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>
+<text x="810.0" y="118.3087909594608" fill="#1d4ed8" font-size="12.5" text-anchor="end" font-weight="700">4,704</text>
+<circle cx="820.0" cy="139.1" r="4" fill="#d97706"/>
+<rect x="106" y="126" width="226" height="50" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+<text x="118" y="147" fill="#1d4ed8" font-size="14" font-weight="700">batch 64: 16.2× throughput</text>
+<text x="118" y="167" fill="#475569" font-size="13">4,137 tok/s at 15.5 ms/step</text>
+<line x1="332" y1="151" x2="706" y2="156.4" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text x="94" y="356" fill="#b45309" font-size="12.5" font-weight="700">3.9 ms</text>
+<text x="702.8571428571429" y="277.43456832000004" fill="#b45309" font-size="12.5" text-anchor="middle" font-weight="700">15.5 ms</text>
+<text x="812.0" y="167.12580330666668" fill="#b45309" font-size="12.5" text-anchor="end" font-weight="700">27.2 ms</text>
+<text x="32" y="492" fill="#64748b" font-size="14">KV budget: 116,934 tokens ≈ 228 concurrent 512-token sessions. Compute does not bind before KV memory does.</text></svg>

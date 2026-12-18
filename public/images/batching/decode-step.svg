@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 432" role="img" aria-labelledby="title desc">
+  <title id="title">One decode step at batch 1 versus batch 64 on a T4</title>
+  <desc id="desc">At batch 1 every produced token waits for a full 1.19 GB read of Qwen3-0.6B fp16 weights, taking about 3.9 ms and capping a single stream near 256 tokens per second. At batch 64 the same read feeds 64 tokens, giving about 4,137 aggregate tokens per second. The model is memory-bound, so step time grows slowly with batch size.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#eef2f7"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatchAmber" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#fffbeb"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#f59e0b" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatchRed" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#fef2f2"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f87171" stroke-width="1.6"/>
+    </pattern>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .name { font-size: 22px; font-weight: 700; }
+      .body { font-size: 17px; fill: #334155; }
+      .muted { font-size: 15px; fill: #64748b; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #64748b; }
+      .step { font-size: 15px; font-weight: 700; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .arrowBlue { stroke: #2563eb; stroke-width: 2.5; fill: none; marker-end: url(#arrowBlue); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="430" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+<text x="32" y="36" class="caps" fill="#334155">ONE DECODE STEP ON A T4 · MODELED</text>
+<text x="32" y="62" fill="#475569" font-size="17">Every token re-reads all 1.19 GB of fp16 weights. Batching reuses that read; it does not make the read faster.</text>
+<rect x="28" y="84" width="904" height="152" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+<rect x="46" y="102" width="88" height="26" rx="13" fill="#dbeafe"/>
+<text x="90" y="120" fill="#1d4ed8" font-size="14" text-anchor="middle" font-weight="700">BATCH 1</text>
+<rect x="44" y="140" width="196" height="58" rx="11" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="142" y="166" fill="#1e3a8a" font-size="17" text-anchor="middle" font-weight="700">weights · 1.19 GB</text>
+<text x="142" y="187" fill="#475569" font-size="14" text-anchor="middle">one HBM read per step</text>
+<line x1="246" y1="169" x2="300" y2="169" class="arrow"/>
+<rect x="312" y="146" width="150" height="46" rx="10" fill="#2563eb"/>
+<text x="387" y="175" fill="#ffffff" font-size="17" text-anchor="middle" font-weight="700">1 token</text>
+<text x="387" y="210" fill="#64748b" font-size="13" text-anchor="middle">one weight read per token</text>
+<text x="582" y="163" fill="#0f172a" font-size="18" font-weight="700">3.9 ms</text>
+<text x="582" y="185" fill="#64748b" font-size="13">per decode step</text>
+<text x="710" y="163" fill="#0f172a" font-size="18" font-weight="700">256 tok/s</text>
+<text x="710" y="185" fill="#64748b" font-size="13">single stream</text>
+<text x="824" y="163" fill="#0f172a" font-size="18" font-weight="700">1 FLOP/byte</text>
+<text x="824" y="185" fill="#64748b" font-size="13">0.5% of ridge</text>
+<rect x="28" y="252" width="904" height="160" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+<rect x="46" y="268" width="88" height="26" rx="13" fill="#dbeafe"/>
+<text x="90" y="286" fill="#1d4ed8" font-size="14" text-anchor="middle" font-weight="700">BATCH 64</text>
+<rect x="44" y="306" width="196" height="58" rx="11" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="142" y="332" fill="#1e3a8a" font-size="17" text-anchor="middle" font-weight="700">weights · 1.19 GB</text>
+<text x="142" y="353" fill="#475569" font-size="14" text-anchor="middle">the same one HBM read</text>
+<line x1="246" y1="335" x2="300" y2="335" class="arrow"/>
+<rect x="316" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="294" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="305" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="316" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="327" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="338" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="349" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="360" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="316" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="327" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="338" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="349" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="360" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="371" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="382" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<rect x="393" y="371" width="9" height="9" rx="1.5" fill="#2563eb"/>
+<text x="410" y="324" fill="#1d4ed8" font-size="18" font-weight="700">64 tokens</text>
+<text x="410" y="346" fill="#475569" font-size="14">share one weight read</text>
+<text x="410" y="368" fill="#64748b" font-size="13">KV traffic grows with batch</text>
+<text x="614" y="333" fill="#0f172a" font-size="18" font-weight="700">15.5 ms</text>
+<text x="614" y="355" fill="#64748b" font-size="13">per decode step</text>
+<text x="742" y="333" fill="#0f172a" font-size="18" font-weight="700">4,137 tok/s</text>
+<text x="742" y="355" fill="#64748b" font-size="13">aggregate</text>
+<text x="856" y="333" fill="#0f172a" font-size="18" font-weight="700">16.2×</text>
+<text x="856" y="355" fill="#64748b" font-size="13">vs batch 1</text></svg>
