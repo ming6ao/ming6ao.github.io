@@ -21,7 +21,6 @@ const { site } = config;
 const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);
 const homePath = getRelativeLocaleUrl(locale, "");
-const aboutPath = getRelativeLocaleUrl(locale, "about");
 const githubUrl = site.profile;
 const xUrl = config.socials.find(social => social.name === "x")?.url;
 const isFirstPage = page.currentPage === 1;
@@ -52,9 +51,6 @@ const linkClass =
               {site.author}
             </h1>
             <div class="text-muted-foreground mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              <a href={aboutPath} class={linkClass}>
-                {t.nav.about}
-              </a>
               {githubUrl && (
                 <a
                   href={githubUrl}

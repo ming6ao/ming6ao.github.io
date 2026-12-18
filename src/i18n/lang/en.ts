@@ -22,16 +22,11 @@ export default {
   nav: {
     label: "Primary",
     writing: "Writing",
-    about: "About",
     github: "GitHub",
   },
   home: {
     socialLinks: "Social Links",
     writing: "Writing",
-  },
-  about: {
-    title: "About",
-    text: "I'm Ming Gao. I write about machine learning systems.",
   },
   footer: {
     licenseWriting: "Writing: CC BY 4.0",

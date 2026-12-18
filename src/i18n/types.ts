@@ -20,16 +20,11 @@ export interface UIStrings {
   nav: {
     label: string;
     writing: string;
-    about: string;
     github: string;
   };
   home: {
     socialLinks: string;
     writing: string;
-  };
-  about: {
-    title: string;
-    text: string;
   };
   footer: {
     licenseWriting: string;
