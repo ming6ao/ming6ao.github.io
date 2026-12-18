@@ -2,7 +2,7 @@
 title: "Continuous Batching: What the Scheduler Is Worth"
 author: Ming Gao
 pubDatetime: 2026-12-17T10:00:00-08:00
-status: draft
+status: published
 tags:
   - inference
   - serving
