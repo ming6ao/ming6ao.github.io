@@ -22,6 +22,9 @@ Serving a language model one request at a time wastes most of the machine. Conti
 
 At batch 1, one decode step streams 1.19 GB of Qwen3-0.6B fp16 weights from high-bandwidth memory (HBM) to emit one token. Arithmetic intensity is $1$ FLOP/byte, far below the T4 ridge point of $65\,\text{TFLOPS} / 320\,\text{GB/s} \approx 203$ FLOP/byte. Batch 1 is memory-starved, not compute-starved.
 
+> [!DEFINITION] Roofline and decode
+> The roofline model bounds throughput by memory bandwidth and compute peak. Arithmetic intensity is FLOPs divided by bytes moved. The ridge point is the intensity where memory bandwidth and compute peak meet. A decode step produces one output token for each active request. The KV cache stores attention keys and values for processed tokens. FP16 is a 16-bit floating-point format.
+
 ![At batch 1, one 1.19 GB weight read produces one token at about 3.9 ms and 256 tokens per second. At batch 64, the same read feeds 64 tokens, for 4,137 aggregate tokens per second at 15.5 ms per step.](/images/batching/decode-step.svg)
 
 _Figure 1. Modeled: one decode step at batch 1 versus batch 64. The weight read is identical. Batch 64 puts 64 tokens behind it and trades ~4× slower steps for 64× the work._
@@ -56,6 +59,9 @@ Continuous batching schedules one token per request at every decode step. Three 
 - **Chunked prefill** splits a long prompt and interleaves its parts so it does not stall decode.
 - **Overlapped scheduling** lets the CPU plan step $n+1$ while the GPU runs step $n$.
 
+> [!DEFINITION] Prefill and scheduling
+> Prefill is the pass that processes the input prompt. Decode is the pass that emits output tokens. Chunked prefill splits a long prompt into parts. Overlapped scheduling plans the next step on the CPU while the GPU runs the current step.
+
 The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) introduced this design. SGLang adds RadixAttention prefix caching and CUDA graphs.
 
 ## Results on a T4
@@ -65,8 +71,11 @@ The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) intro
 ## Limits
 
 - **Compute-bound batches.** Once compute sets the step time, another request only adds latency. A T4 with a 0.6B model hits KV memory first. An H100 with a 70B model hits compute much sooner.
-- **Prefill-heavy traffic.** Prefill is compute-bound and does not amortize the same way. Long prompts with strict TTFT call for prefill and decode disaggregation, not a bigger batch.
+- **Prefill-heavy traffic.** Prefill is compute-bound and does not amortize the same way. Long prompts with strict time-to-first-token (TTFT) requirements call for prefill and decode disaggregation, not a bigger batch.
 - **Two GPUs over PCIe.** Tensor parallelism all-reduces at every layer boundary, and a T4 pair has no NVLink. Two data-parallel replicas avoid that cost. The benchmark stays on one T4.
+
+> [!DEFINITION] Parallelism and disaggregation
+> Prefill and decode disaggregation runs prefill and decode on separate workers. Tensor parallelism splits each layer across devices. Data parallelism runs full model copies on different batches. An all-reduce sums partial results across devices. NVLink is a high-bandwidth GPU interconnect.
 
 ## What to remember
 

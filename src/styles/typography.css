@@ -207,3 +207,11 @@
     }
   }
 }
+
+/* Neutral color for definition, explanation, and reference margin notes. */
+[data-callout="definition"],
+[data-callout="explanation"],
+[data-callout="reference"] {
+  --rc-color-light: rgb(107 114 128);
+  --rc-color-dark: rgb(175 185 202);
+}

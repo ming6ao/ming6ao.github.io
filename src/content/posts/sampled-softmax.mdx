@@ -18,6 +18,9 @@ The language-model head (LM head) scores every word in the vocabulary, so sample
 
 A transformer turns each token into a hidden vector. The LM head turns each hidden vector into a probability for every word in the vocabulary. It has one weight matrix $W$ of shape $[V, D]$, where $V$ is the vocabulary size and $D$ is the hidden size. A training step processes many tokens at once; collect their hidden vectors into a matrix $x$ of shape $[T, D]$, where $T$ is the number of tokens in the step. Let $g$ be the gradient of the loss with respect to the scores, of shape $[T, V]$.
 
+> [!DEFINITION] LM head and loss terms
+> The LM head is the final layer that maps each hidden vector to a score for every vocabulary word. A logit is one unnormalized score. Softmax turns a row of logits into probabilities. Cross-entropy loss measures the error between those probabilities and the correct word. A gradient is the derivative of the loss with respect to a parameter or score. Matmul means matrix multiply.
+
 The LM head must do three jobs.
 
 **1. Predict.** Turn each hidden vector into one score per vocabulary word. This is the forward prediction:
@@ -53,6 +56,9 @@ I = \frac{\text{FLOPs}}{\text{bytes}}, \qquad B = \frac{\text{peak FLOP/s}}{\tex
 $$
 
 If $I > B$, the kernel is compute bound; if $I < B$, it is memory bound. The logit multiply is compute bound, because its output is large but its two inputs are small, and the whole LM head is compute bound as well. The operation count is proportional to $V$, so a smaller candidate set reduces the work. That is the opening for the technique below.
+
+> [!DEFINITION] Roofline and balance point
+> Arithmetic intensity is FLOPs divided by bytes moved. The balance point is the ratio of peak compute to memory bandwidth. The roofline model compares the two.
 
 ## The idea: normalize over a subset of the vocabulary
 
@@ -157,6 +163,9 @@ The model is a decoder-only transformer of the GPT-2 class, called 124M, with 11
 
 The largest training stage processes $T = 49{,}152$ tokens per GPU. On an H100 80 GB with dense FP8 tensor cores, the balance point $B$ is about 591 operations per byte, and the logit multiply is compute bound by a wide margin.
 
+> [!DEFINITION] FP8 and tensor cores
+> FP8 is an 8-bit floating-point format. Tensor Cores are GPU units that multiply small matrices in one operation.
+
 The record builds the candidate set with four choices. Every token in the GPU's batch shares one set $C$, which keeps the operation a single narrow matmul. The set starts with the union of every target in the batch, so the signal for the correct answer is never approximated. The remaining slots come from the sequence $0, s, 2s, \dots \bmod V$ with $s = 20{,}011$. This stride shares no factor with the vocabulary size, so it visits every word before it repeats, and it needs no random number generator. The count then grows with training, from 10,240 candidates at the start to 24,576 near the end. The last 87 steps run the full softmax, so the final weights see the exact gradient.
 
 ## Does it scale to large models?
@@ -168,6 +177,9 @@ $$
 $$
 
 The $12 L D^2$ estimate is the standard non-embedding count from [Kaplan et al.](https://arxiv.org/abs/2001.08361). It assumes multi-head attention with four $D \times D$ projections and a dense MLP of width $4D$. A gated MLP, grouped-query attention, or a mixture-of-experts model changes the count.
+
+> [!DEFINITION] Model terms
+> An MLP is a multilayer perceptron. Grouped-query attention shares key and value heads across groups of query heads. A dense model runs all parameters for each token. A sparse mixture-of-experts model routes each token to a subset of expert layers, so only active parameters run. Sharding splits a tensor across devices.
 
 The vocabulary is roughly fixed as models grow, while the depth $L$ and the width $D$ both grow. So the fraction falls quickly. The rows below use the dimensions of real open-weight models.
 

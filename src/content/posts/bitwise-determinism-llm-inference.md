@@ -16,6 +16,9 @@ Ask a language model the same question twice at temperature zero and you may get
 
 The usual explanation is that GPUs are parallel, parallel reductions happen in an unpredictable order, and floating-point addition is not associative. Every clause is true, but the conclusion is misleading. Run the same matrix multiplication on the same tensors with the same shape a thousand times and you will usually get the same bits a thousand times. Whatever makes the _server_ nondeterministic has to vary between requests, even when the user's prompt does not.
 
+> [!DEFINITION] Reduction and schedule
+> A reduction combines many values into one result, such as a sum or a maximum. The execution schedule is the set of runtime choices that determine the order and placement of work.
+
 The short answer is that the arithmetic program changes. Floating-point addition has no canonical order, and an inference engine chooses an order at several levels: inside each kernel, across co-batched requests, across chunks of a sequence, across devices, and between the trainer and the sampler. A small change in any of those choices can change the last bits of an activation, which can eventually change a token.
 
 This post works through each source of variation and the invariant that removes it. The core arithmetic mechanisms are illustrated with small NumPy and PyTorch programs that run on CPU. The programs isolate the arithmetic; they are not models of a particular cuBLAS or FlashAttention kernel. The larger systems evidence comes from the [batch-invariant kernels](https://github.com/thinking-machines-lab/batch_invariant_ops) work and from [Tinker's KL0 report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/).
@@ -34,6 +37,9 @@ $$
 F(r, \theta; s) \;\text{ is bitwise identical for every valid schedule } s.
 $$
 
+> [!DEFINITION] KV cache, prefill, and decode
+> The KV cache stores attention keys and values for processed tokens. Prefill processes the input prompt in one pass. Decode generates one output token per step.
+
 The user controls $r$ and $\theta$. The user does not control $s$. Making $s$ disappear from the output is the engineering problem.
 
 It helps to separate several contracts that are often conflated:
@@ -46,6 +52,9 @@ It helps to separate several contracts that are often conflated:
 | Topology invariance              | Tensor, pipeline, context, and expert parallelism                  | Each request's result                             |
 | Train–inference identity, or KL0 | Whether the trainer or the sampler is running                      | Log-probabilities for the same weights and tokens |
 | Cross-platform reproducibility   | Hardware, driver, compiler, library version                        | Everything, including the last bit                |
+
+> [!DEFINITION] KL0
+> KL0 means zero Kullback-Leibler divergence between the trainer and sampler distributions. A divergence of zero means the two distributions are identical.
 
 In this post, **full determinism** means request determinism plus matched-environment KL0; cross-platform bitwise identity is a stronger contract, discussed at the end.
 
@@ -64,7 +73,7 @@ $$
 
 Floating-point numbers have a fixed number of significant bits. Adding a small number to a large one shifts the small number's bits to the right, and some of them fall off. The rounding error depends on the size of the running total, so it depends on the order of additions.
 
-In float32, the spacing between representable numbers at $2^{24} = 16{,}777{,}216$ is 2. The value $1$ is half a unit in the last place, exactly halfway between two representable neighbors, and ties round to the even significand. Adding 1 to $2^{24}$ therefore rounds back to $2^{24}$.
+In float32, the spacing between representable numbers at $2^{24} = 16{,}777{,}216$ is 2. The value $1$ is half a unit in the last place (ULP), exactly halfway between two representable neighbors, and ties round to the even significand. Adding 1 to $2^{24}$ therefore rounds back to $2^{24}$.
 
 ```python
 import numpy as np
@@ -102,11 +111,17 @@ If the order were written in the model definition, the problem would end here. I
 
 A matrix multiplication partitions its output into tiles. Each tile may keep the entire reduction over $K$ inside one compute unit, or split $K$ across units and combine partial results. Split-K is attractive when the output is small and the machine needs more parallelism, which is exactly the low-batch inference regime. The number and size of splits can change with the number of rows $M$, and the combine step adds the partials in another order. Stream-K goes further: it divides the reduction differently for different output tiles, so the numerics can depend on an element's position in the batch, not just on the batch size.
 
+> [!DEFINITION] Split-K and Stream-K
+> Split-K splits the reduction dimension $K$ across compute units and combines partial sums. Stream-K assigns reduction work across tiles, so different tiles can use different splits.
+
 Normalization has the same behavior in miniature. With many rows, the natural strategy is to assign one row to a core and reduce that row entirely within the core. Add or remove rows and the core assignment changes, but each row's order can remain the same. Drop to a small batch, though, and the kernel may split one row across several cores to use the machine. Now the row's reduction tree has changed because unrelated requests were absent.
 
 Some kernels use atomic additions or dynamic work queues, which can change the result from one run to the next. These are real sources of nondeterminism, particularly in backward passes, scatter operations, and expert dispatch. They are not the main explanation for the ordinary forward pass: the forward pass of a transformer mostly has enough batch or output parallelism to avoid atomics, and its kernels are typically repeatable for fixed shapes. The more common failure is not run-to-run randomness but shape-dependent determinism.
 
 The same issue appears across devices. Tensor parallelism changes GEMM shapes and adds partial-sum reductions. Context parallelism splits attention across a sequence and combines partial softmax states; the combine order depends on the number of shards. Expert parallelism adds an all-to-all and a weighted combine whose order depends on routing and placement. A kernel can be perfectly deterministic within each configuration and still produce different bits when the configuration changes.
+
+> [!DEFINITION] GEMM and parallelism
+> A GEMM is a general matrix multiply. Tensor parallelism splits layer matrices across devices. Context parallelism splits a sequence across devices. Expert parallelism routes tokens to different expert weights across devices. A collective operation combines data across devices, and an all-reduce sums values across devices.
 
 ### A toy split reduction
 
@@ -192,6 +207,9 @@ $$
 
 This is mathematically the same softmax as one pass over all keys. In floating point it is a particular order of rescaling and accumulation. If prefill uses 128-token KV blocks and decode uses 16-token blocks, or if a cached prefix is normalized separately from the new suffix, the same query gets different roundings. FlashDecoding's split-KV strategy adds two further choices: how many pieces to cut the KV cache into, and how long each piece becomes. Both can depend on sequence length and current load. A fixed piece size keeps each piece's arithmetic stable as the sequence grows, and the partial results still have to be merged in a fixed order.
 
+> [!DEFINITION] Attention kernels
+> Online softmax computes softmax in blocks without storing all scores. FlashAttention is an attention kernel that uses online softmax. FlashDecoding splits the KV cache across compute units.
+
 In the [Thinking Machines experiments](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/), the fix had two parts. First, update the KV cache and page table before attention so that keys and values are laid out consistently regardless of how many tokens are new. Second, use fixed-size KV splits so that a query's reduction order does not depend on how much of the sequence has already been processed. The complete policy also fixes the tile shapes in the attention kernel.
 
 ### A toy causal attention
@@ -272,6 +290,9 @@ Even a perfectly deterministic forward pass needs a careful sampler. Greedy deco
 
 For request-level determinism, the random draws used at token position $i$ must be a function of the request's sampling key and $i$, not of the engine's RNG position. A per-call seeded generator demonstrates the principle.
 
+> [!DEFINITION] Sampling terms
+> A logit is an unnormalized score before softmax. Temperature scales logits before sampling. Top-k keeps the $k$ highest-scoring tokens. Top-p keeps the smallest set of tokens whose probability reaches $p$. RNG means random number generator. Philox is a counter-based generator.
+
 ```python
 import torch
 
@@ -322,9 +343,12 @@ A mismatch can enter at several distinct layers:
 
 - **Arithmetic order.** Different GEMM tile sizes, split-K choices, attention kernels, sequence sharding, or batch shapes change the order of a reduction even when the formula is unchanged.
 - **Precision boundaries.** One stack keeps an LM-head output in FP32, while the other rounds it through BF16 before upcasting. One accumulates a reduction in FP32, while the other accumulates in a lower precision. One stores a checkpoint tensor in BF16 that was meant to be FP32.
-- **Operation semantics.** Attention scaling, RoPE positions, causal masks, and sliding-window limits must mean the same thing. A deterministic kernel with the wrong boundary is still the wrong model.
-- **Adapters and weight loading.** Merging a LoRA adapter into every weight before inference, merging it in a different precision, or forgetting to merge one projection changes the function being evaluated. The tokenizer and chat template are part of this interface too.
+- **Operation semantics.** Attention scaling, rotary position embeddings (RoPE), causal masks, and sliding-window limits must mean the same thing. A deterministic kernel with the wrong boundary is still the wrong model.
+- **Adapters and weight loading.** Merging a low-rank adaptation (LoRA) adapter into every weight before inference, merging it in a different precision, or forgetting to merge one projection changes the function being evaluated. The tokenizer and chat template are part of this interface too.
 - **Concurrency and defects.** A scheduler that overlaps batch preparation with the current step can race on KV or prefix caches and corrupt state. That is not floating-point rounding at all. It is a correctness bug that appears as an occasional numerical mismatch.
+
+> [!DEFINITION] Numeric formats and LM head
+> FP32, BF16, and FP64 are 32-bit, 16-bit, and 64-bit floating-point formats. The LM head is the final layer that maps hidden states to vocabulary scores.
 
 Tinker's KL0 work turns all of these into one immediately visible signal. The report describes scheduler races that corrupted KV caches, an extra BF16 truncation at the LM head, and a checkpoint with a parameter subset stored in the wrong precision. It also describes a sliding-window argument that was off by one: a model's window of $W$ tokens includes the current token, while FlashAttention's `window_size` counts tokens to the left, excluding it, so the kernel needed $W-1$. The report says variants appeared in several open-source libraries. A tolerance-based comparison missed some of these; bitwise agreement did not.
 
@@ -376,7 +400,7 @@ The operational KL0 gate should therefore be a bitwise comparison of log-probabi
 
 The [Tinker report](https://thinkingmachines.ai/news/zero-train-inference-mismatch/) is an existence proof. It reports bitwise-identical log-probabilities for every token between trainer and sampler for most of its served models, with KL0 enabled by default for a long list of them at no additional cost and with negligible throughput impact where it is enabled. The two teams did not merely reduce the average gap; they eliminated it on the supported path.
 
-The scope matters. KL0 is reported for the same weights and inputs under a matched numerical configuration on that path. It does not remove sampling randomness: the sampler and trainer can still draw different completions, and asynchronous RL still has nonzero KL because the sampler is behind the trainer, which is policy lag rather than a numerical defect. Service restarts can temporarily put the two sides on different policies. Some architectures remain on the older path because matching them efficiently is harder; the report cites MLA and sliding-window-attention bounded replay as examples, while noting that KL0 is often still implemented internally for correctness. The invariant is not free everywhere; it is a deliberate engineering choice about where to pay for it.
+The scope matters. KL0 is reported for the same weights and inputs under a matched numerical configuration on that path. It does not remove sampling randomness: the sampler and trainer can still draw different completions, and asynchronous RL still has nonzero KL because the sampler is behind the trainer, which is policy lag rather than a numerical defect. Service restarts can temporarily put the two sides on different policies. Some architectures remain on the older path because matching them efficiently is harder; the report cites multi-head latent attention (MLA) and sliding-window-attention bounded replay as examples, while noting that KL0 is often still implemented internally for correctness. The invariant is not free everywhere; it is a deliberate engineering choice about where to pay for it.
 
 ## Making every source an invariant
 
@@ -405,7 +429,7 @@ Performance is the constraint on this whole program, not an afterthought. Fixing
 
 ## What full determinism does not mean
 
-Cross-platform bitwise identity is a different and much more expensive promise. Hardware FMA behavior, compiler contraction, reciprocal and rsqrt approximations, and tensor-core accumulation can differ across generations and vendors even when the high-level reduction order is fixed. Pinning the hardware and software stack gives a broad and useful determinism contract. Matching across platforms requires canonical arithmetic for the sensitive operations, such as software implementations of the relevant floating-point routines or fixed-point representations, and the performance cost can be large. It should be an explicit product requirement rather than an assumed property of “deterministic algorithms.”
+Cross-platform bitwise identity is a different and much more expensive promise. Hardware fused multiply-add (FMA) behavior, compiler contraction, reciprocal and rsqrt approximations, and tensor-core accumulation can differ across generations and vendors even when the high-level reduction order is fixed. Pinning the hardware and software stack gives a broad and useful determinism contract. Matching across platforms requires canonical arithmetic for the sensitive operations, such as software implementations of the relevant floating-point routines or fixed-point representations, and the performance cost can be large. It should be an explicit product requirement rather than an assumed property of “deterministic algorithms.”
 
 Nor does determinism mean that sampling becomes predictable. A deterministic sampler is a pure function of the prompt, weights, sampling parameters, and key. The same key returns the same output under any schedule; different keys still produce different samples. That separation is what makes the random part debuggable without making the model's math unpredictable.
 

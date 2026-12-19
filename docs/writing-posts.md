@@ -143,7 +143,10 @@ collapsed, or `+` to start it open.
 
 On wide screens, callouts and Markdown footnotes render in the right margin
 instead of the text column. On smaller screens, they stay inline. Use standard
-Markdown footnote syntax when you need a footnote.
+Markdown footnote syntax for a short note, and use a callout for a definition,
+an explanation, or a reference. The `DEFINITION`, `EXPLANATION`, and `REFERENCE`
+types are reserved for those margin notes. Define each technical term when it
+first appears.
 
 ## Images
 

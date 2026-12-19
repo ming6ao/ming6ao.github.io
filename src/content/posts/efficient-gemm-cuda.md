@@ -22,7 +22,8 @@ $$
 
 where $A$ is $M \times K$, $B$ is $K \times N$, and $C$ is $M \times N$. The direct implementation performs $2MNK$ FLOPs. What separates it from a library GEMM is how often it reloads data and how well it overlaps loading, computing, and storing.
 
-Two NVIDIA references guide the design. The [2017 CUTLASS blog post](https://developer.nvidia.com/blog/cutlass-linear-algebra-cuda/) introduced the tile hierarchy, and [Efficient GEMM in CUDA](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/efficient_gemm.md) describes the asynchronous machinery on later GPUs.
+> [!REFERENCE] Background
+> The [2017 CUTLASS blog post](https://developer.nvidia.com/blog/cutlass-linear-algebra-cuda/) introduced the tile hierarchy. [Efficient GEMM in CUDA](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/efficient_gemm.md) describes the asynchronous machinery on later GPUs.
 
 You can explore the same ideas in a CPU-only companion notebook:
 
@@ -34,34 +35,53 @@ The notebook is a **model, not an emulator**: it schedules abstract loads, matri
 
 For an $N \times N$ product, FLOPs grow as $O(N^3)$ while the inputs and output have only $O(N^2)$ values. A simple three-loop kernel does not reuse them: it reloads rows of $A$ and columns of $B$ for every output. Once the working set outgrows the cache, those reloads reach memory.
 
-The roofline model gives the limit. If a kernel performs $F$ FLOPs, moves $B$ bytes, and the GPU offers $P$ FLOP/s and $W$ bytes/s, its throughput is bounded by
+The roofline model gives the limit. A kernel does $F$ FLOPs and moves $B$ bytes. The GPU can do at most $P$ FLOP/s and move at most $W$ bytes/s.
+
+1. Compute alone needs at least $F/P$ seconds.
+2. Data movement alone needs at least $B/W$ seconds.
+3. The two limits overlap, so the run takes at least $\max(F/P,\; B/W)$ seconds.
+4. Throughput is work divided by time, so it is at most
 
 $$
-\min(P,\; W \cdot F/B).
+\frac{F}{\max(F/P,\; B/W)} = \min(P,\; W \cdot F/B).
 $$
 
-The ratio $P/W$ is the **balance point**. Below it, memory traffic is the limit; above it, arithmetic is. On a T4, about 8.1 TFLOP/s of FP32 throughput and 320 GB/s of memory bandwidth put the balance point near 25 FLOPs per byte. FP16 Tensor Cores raise compute to roughly 65 TFLOP/s, moving the balance point near 200 FLOPs per byte. Hopper pushes it higher still, close to 300.
+Define arithmetic intensity as $I = F/B$, the FLOPs per byte. Then the bound is $\min(P,\; W I)$. The two limits meet when $W I = P$, or $I = P/W$. This ratio is the **balance point**. Below it, $W I < P$, so memory traffic is the limit. Above it, $W I > P$, so arithmetic is the limit.
 
-Tiling is how a kernel climbs above that line. A CTA (thread block) computes a $B_M \times B_N$ output tile and steps through $K$ in slices of width $B_K$. One slice loads $B_M B_K + B_K B_N$ elements and performs $2 B_M B_N B_K$ FLOPs, so each loaded element supports
+On a T4, about 8.1 TFLOP/s of FP32 throughput and 320 GB/s of memory bandwidth put the balance point near 25 FLOPs per byte. FP16 Tensor Cores raise compute to roughly 65 TFLOP/s, moving the balance point near 200 FLOPs per byte. Hopper pushes it higher still, close to 300.
+
+> [!DEFINITION] Performance terms
+> GEMM means general matrix multiply. A FLOP is one floating-point operation. Arithmetic intensity is FLOPs divided by bytes moved. The roofline model bounds throughput by memory bandwidth and compute peak. A CUDA core is a scalar GPU arithmetic unit. Each lane performs one floating-point or integer operation at a time. A Tensor Core is a matrix GPU unit. It multiplies small matrices in one operation. FP16 and FP32 are 16-bit and 32-bit floating-point formats. TF32 is a reduced-precision Tensor Core format.
+
+Tiling is how a kernel climbs above that line. A CTA computes a $B_{\mathrm{M}} \times B_{\mathrm{N}}$ output tile and steps through the reduction dimension $K$ in slices of width $B_{\mathrm{K}}$. One slice loads $B_{\mathrm{M}} B_{\mathrm{K}} + B_{\mathrm{K}} B_{\mathrm{N}}$ elements and performs $2 B_{\mathrm{M}} B_{\mathrm{N}} B_{\mathrm{K}}$ FLOPs. Each loaded element therefore supports
 
 $$
-\frac{2 B_M B_N}{B_M + B_N}
+\frac{2 B_{\mathrm{M}} B_{\mathrm{N}}}{B_{\mathrm{M}} + B_{\mathrm{N}}}
 $$
 
-FLOPs. A $64 \times 64$ CTA tile gets 64 FLOPs per loaded element; a $128 \times 128$ tile gets 128. Larger tiles fetch less, but they use more shared memory, leave fewer CTAs to fill the GPU, and waste more work on edge tiles. Neighboring CTAs can also share panels through L2, so tile size and launch order both matter.
+FLOPs. A $64 \times 64$ tile gets 64 FLOPs per loaded element. A $128 \times 128$ tile gets 128. Larger tiles fetch less, but they use more shared memory, leave fewer CTAs to fill the GPU, and waste more work on edge tiles. Neighboring CTAs can also share panels through L2, so tile size and launch order both matter.
+
+> [!DEFINITION] Tile terms
+> A CTA is a cooperative thread array, also called a thread block. $B_{\mathrm{M}}$ and $B_{\mathrm{N}}$ are the output tile dimensions. $B_{\mathrm{K}}$ is the slice width along the reduction dimension $K$. Shared memory is fast on-chip storage that a CTA shares. L2 is the second-level GPU cache shared across the GPU.
+
+> [!EXPLANATION] Why $B_{\mathrm{K}}$ cancels
+> One slice loads $B_{\mathrm{K}} (B_{\mathrm{M}} + B_{\mathrm{N}})$ elements and performs $2 B_{\mathrm{M}} B_{\mathrm{N}} B_{\mathrm{K}}$ FLOPs. The factor $B_{\mathrm{K}}$ cancels from the ratio.
 
 > [!NOTE]
-> [Lab 0 in the companion](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/tiny_async_gemm/tiny_async_gemm_colab.ipynb) works through tile reuse and the extra traffic of a separate epilogue before any scheduling begins.
+> [Lab 0 in the companion notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/tiny_async_gemm/tiny_async_gemm_colab.ipynb) works through tile reuse and the extra traffic of a separate epilogue before any scheduling begins.
 
 ## The reuse ladder: CTA, warp, thread
 
 Efficient GEMM reuses data at every level of a small hierarchy. Figure 1 shows the path for one $k$-slice and how the tiles nest.
 
+> [!DEFINITION] Warp and thread
+> A warp is a group of 32 threads that execute one instruction together. A thread is one lane of work. A CTA contains one or more warps. Registers are the fastest per-thread storage on a GPU.
+
 ![Data moves from global memory to shared memory to registers and then to CUDA or Tensor Cores. The output tile stays in registers for the whole K loop, and the epilogue stages it back through shared memory before coalesced stores.](/images/gemm/reuse-ladder.svg)
 
 _Figure 1. The GEMM hierarchy in one picture. A CTA tile is divided into warp tiles, and each warp divides its tile into thread or matrix-unit microtiles. The full C tile stays in registers during the mainloop._
 
-- **CTA tile.** Each CTA owns a $B_M \times B_N$ region of $C$ and accumulates it in registers across all of $K$. Each step fetches an $A$ panel and a $B$ panel into shared memory, where every warp can reuse them. Larger tiles reduce global fetches per FLOP, at the cost of shared memory, fewer independent CTAs, and more edge work.
+- **CTA tile.** Each CTA owns a $B_{\mathrm{M}} \times B_{\mathrm{N}}$ region of $C$ and accumulates it in registers across all of $K$. Each step fetches an $A$ panel and a $B$ panel into shared memory, where every warp can reuse them. Larger tiles reduce global fetches per FLOP, at the cost of shared memory, fewer independent CTAs, and more edge work.
 - **Warp tile.** Warps split the CTA's output tile into non-overlapping pieces. Each warp loads fragments of $A$ and $B$ from shared memory into registers and computes its piece. Shared memory is banked, so the layout must keep fragment loads conflict-free; a good tile size alone is not enough.
 - **Thread microtile.** Threads cannot read one another's registers, so the lowest level of reuse happens inside a thread or a cooperative matrix instruction. On CUDA cores, a thread holds a small $r_m \times r_n$ accumulator and repeatedly computes an outer product from an $A$ vector and a $B$ vector. On Tensor Cores, a warp or warp group performs a cooperative matrix multiply over distributed fragments. Either way, a loaded register value feeds several multiply-adds.
 
@@ -71,9 +91,15 @@ _Figure 2. An $8 \times 8$ thread microtile. One $A$ value is reused across eigh
 
 Figure 2 shows the trade-off. An $8 \times 8$ microtile turns 16 loaded values into 64 multiply-adds, or 8 FLOPs per loaded value. It also needs 64 registers just for accumulators, before operands, addresses, and prefetch buffers. That is why efficient GEMM kernels often have low occupancy: they spend their registers on reuse.
 
+> [!DEFINITION] Occupancy and SM
+> Occupancy is the number of resident warps or CTAs on each streaming multiprocessor. A streaming multiprocessor (SM) is one independent compute block on a GPU.
+
 The same idea repeats at warp and CTA level with larger tiles, because shared memory and L2 are larger and slower than the register file and the caches closer to the cores.
 
 ## The epilogue is part of the kernel
+
+> [!DEFINITION] Epilogue
+> The epilogue is the code after the mainloop that writes accumulators to memory and applies final operations such as scaling, bias, or activation.
 
 When the $K$ loop ends, $C$ sits in registers in a layout chosen for matrix multiplication. That layout is usually bad for memory stores: adjacent lanes may not own adjacent columns, so direct stores are uncoalesced. The epilogue fixes this by writing accumulator fragments to shared memory and reading them back so consecutive lanes write consecutive global addresses.
 
@@ -82,6 +108,9 @@ The epilogue is also the right place for everything after the sum: multiply by $
 Fusion is still a trade-off. Extra epilogue work can consume registers or shared memory and lower occupancy for the whole kernel. If the GEMM is strongly compute-bound, removing a small memory-bound tail may barely matter. Fuse when the saved traffic or launch cost matters more than the pressure on the mainloop.
 
 ## Keep the pipeline full
+
+> [!DEFINITION] Mainloop and ring buffer
+> The mainloop is the repeated loop over $K$ that accumulates the output tile. A ring buffer uses several shared-memory stages to overlap loads with compute. WMMA is the warp-level matrix-multiply API.
 
 A GEMM mainloop is deliberately register-heavy. Accumulators and fragment buffers claim much of the register file, and shared-memory stages limit how many CTAs fit on an SM. A fast GEMM therefore often has few resident warps. It does not hide latency by switching among many warps; it overlaps stages of its own loop.
 
@@ -173,8 +202,6 @@ The short version is the whole design. **Tiles decide where each byte is reused.
 
 ## Sources and further reading
 
-- [Efficient GEMM in CUDA](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/efficient_gemm.md) — the current CUTLASS design document: hierarchy, epilogue, pipelining, rasterization, split-K and sliced-K, and Hopper kernel designs.
-- [CUTLASS: Fast Linear Algebra in CUDA C++](https://developer.nvidia.com/blog/cutlass-linear-algebra-cuda/) — the 2017 introduction by Andrew Kerr, Duane Merrill, Julien Demouth, and John Tran for the original hierarchical formulation and Volta context.
-- [The Tiny Async GEMM Machine](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/tiny_async_gemm/tiny_async_gemm_colab.ipynb) — the CPU-only companion notebook, with a [README and simulator source](https://github.com/ming6ao/ming6ao.github.io/tree/main/notebooks/tiny_async_gemm) in the repository.
-
-_The figures are original schematics drawn for this post, based on the dataflow described in the sources above._
+- [Efficient GEMM in CUDA](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/efficient_gemm.md) — the CUTLASS design document: hierarchy, epilogue, pipelining, rasterization, split-K, and Hopper kernels.
+- [CUTLASS: Fast Linear Algebra in CUDA C++](https://developer.nvidia.com/blog/cutlass-linear-algebra-cuda/) — the 2017 introduction by Andrew Kerr, Duane Merrill, Julien Demouth, and John Tran.
+- [The Tiny Async GEMM Machine](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/tiny_async_gemm/tiny_async_gemm_colab.ipynb) — the CPU-only companion notebook. See the [README and simulator source](https://github.com/ming6ao/ming6ao.github.io/tree/main/notebooks/tiny_async_gemm) in the repository.
