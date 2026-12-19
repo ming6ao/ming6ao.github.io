@@ -25,8 +25,10 @@ def install_sglang():
     from packaging.requirements import Requirement
 
     package = "sglang==" + SGLANG_VERSION
+    print("Installing", package, "...", flush=True)
     subprocess.check_call(
-        [sys.executable, "-m", "pip", "install", "-q", "--no-deps", package]
+        [sys.executable, "-m", "pip", "install", "--progress-bar", "on",
+         "--no-deps", package]
     )
 
     # Skip outlines (no Python 3.13 wheel) and flashinfer (the notebook uses
@@ -43,20 +45,40 @@ def install_sglang():
         ):
             requirements.append(str(requirement).split(";")[0].strip())
 
+    print("Installing dependencies (PyTorch and CUDA wheels, several GB) ...",
+          flush=True)
     subprocess.check_call(
-        [sys.executable, "-m", "pip", "install", "--progress-bar", "off",
+        [sys.executable, "-m", "pip", "install", "--progress-bar", "on",
          "--upgrade-strategy", "only-if-needed"]
         + requirements
         + ["httpx", "pynvml", "pandas", "matplotlib"]
     )
     # torch 2.7.1 pins triton==3.3.1, which miscompiles fp16 tl.dot on sm_75
     # ("PassManager::run failed", fixed in 3.4.0). Override without the resolver.
+    print("Installing triton==" + TRITON_VERSION, "...", flush=True)
     subprocess.check_call(
         [sys.executable, "-m", "pip", "install", "--no-deps",
-         "--progress-bar", "off", "triton==" + TRITON_VERSION]
+         "--progress-bar", "on", "triton==" + TRITON_VERSION]
     )
     print("installed", package, "and triton", TRITON_VERSION,
           "-- restart the runtime before importing sglang")
+
+
+def ensure_sglang():
+    """Install the pinned packages once, then ask for a restart."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        installed = (
+            version("sglang") == SGLANG_VERSION
+            and version("triton") == TRITON_VERSION
+        )
+    except PackageNotFoundError:
+        installed = False
+    if installed:
+        print("SGLang", SGLANG_VERSION, "is installed. Skip the install.")
+        return
+    install_sglang()
 
 
 def free_port(start=30000):
