@@ -64,8 +64,9 @@ shown on cards and post headers. No frontmatter field is needed.
 
 A table of contents is generated automatically from the post's level-two and
 level-three headings. Posts with at least two such headings show a sticky sidebar
-on large screens and a collapsible "On this page" panel above the article on
-smaller screens. Do not add a manual `Table of contents` heading.
+on the left side of the article on large screens and a collapsible "On this
+page" panel above the article on smaller screens. Do not add a manual
+`Table of contents` heading.
 
 ## Mathematics
 
@@ -140,6 +141,10 @@ Common types are `NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`, `INFO`,
 `SUCCESS`, `QUESTION`, `EXAMPLE`, and `QUOTE`. Append `-` to start a callout
 collapsed, or `+` to start it open.
 
+On wide screens, callouts and Markdown footnotes render in the right margin
+instead of the text column. On smaller screens, they stay inline. Use standard
+Markdown footnote syntax when you need a footnote.
+
 ## Images
 
 **Relative to the post.** Place the image beside the post and reference it
@@ -205,9 +210,10 @@ code changes.
 
 ## Layout
 
-The post page is a single reading column with a minimal sticky table of contents
-on large screens and a collapsible version on smaller screens. Site metadata
-lives in frontmatter; the header and footer are intentionally compact.
+The post page has a table of contents on the left, the article in the center, and
+margin notes on the right on wide screens. On smaller screens, the table of
+contents collapses above the article and notes stay inline. Site metadata lives
+in frontmatter; the header and footer are intentionally compact.
 
 ## Publishing checklist
 
