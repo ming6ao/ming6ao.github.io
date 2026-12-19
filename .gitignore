@@ -35,3 +35,6 @@ __pycache__/
 
 # experiment outputs
 experiments/ar-vs-diffusion/results*/
+
+# notebook outputs
+results/
