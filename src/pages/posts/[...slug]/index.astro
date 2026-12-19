@@ -51,6 +51,15 @@ const tocHeadings = headings.filter(
   heading => heading.depth === 2 || heading.depth === 3
 );
 const hasToc = tocHeadings.length >= 2;
+const hasNotes =
+  /^>\s*\[!/m.test(post.body ?? "") || /\[\^[^\]]+\]/.test(post.body ?? "");
+const layoutClass = hasToc
+  ? hasNotes
+    ? "max-w-[660px] lg:max-w-[900px] lg:grid-cols-[12rem_minmax(0,1fr)] xl:max-w-[1180px] xl:grid-cols-[12rem_minmax(0,1fr)_14rem]"
+    : "max-w-[660px] lg:max-w-[900px] lg:grid-cols-[12rem_minmax(0,1fr)]"
+  : hasNotes
+    ? "max-w-[660px] xl:max-w-[932px] xl:grid-cols-[minmax(0,1fr)_14rem]"
+    : "max-w-[660px] grid-cols-1";
 
 let ogImageUrl: string | undefined;
 
@@ -89,14 +98,17 @@ const ogImage = ogImageUrl
     id="main-content"
     class="mx-auto mt-12 w-full flex-1 px-4 sm:px-6 lg:px-10"
   >
-    <div
-      class:list={[
-        "mx-auto grid w-full gap-12",
-        hasToc
-          ? "max-w-[660px] lg:max-w-[900px] lg:grid-cols-[minmax(0,1fr)_12rem] xl:max-w-[932px] xl:grid-cols-[minmax(0,1fr)_14rem]"
-          : "max-w-[660px] grid-cols-1",
-      ]}
-    >
+    <div class:list={["mx-auto grid w-full gap-12", layoutClass]}>
+      {
+        hasToc && (
+          <aside class="hidden lg:block">
+            <div class="sticky top-8 max-h-[calc(100vh-4rem)] overflow-y-auto">
+              <TableOfContents headings={tocHeadings} />
+            </div>
+          </aside>
+        )
+      }
+
       <div class="min-w-0">
         <header class="w-full">
           <h1
@@ -139,15 +151,7 @@ const ogImage = ogImageUrl
         </div>
       </div>
 
-      {
-        hasToc && (
-          <aside class="hidden lg:block">
-            <div class="sticky top-8">
-              <TableOfContents headings={tocHeadings} />
-            </div>
-          </aside>
-        )
-      }
+      {hasNotes && <div class="hidden xl:block" aria-hidden="true" />}
     </div>
   </main>
   <Footer />

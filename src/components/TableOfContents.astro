@@ -46,9 +46,9 @@ const t = useTranslations(Astro.currentLocale);
       <p class="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.16em] uppercase">
         {t.post.onThisPage}
       </p>
-      <ul class="border-border space-y-1.5 border-s">
+      <ul class="border-border space-y-1.5 border-e">
         {headings.map(heading => (
-          <li class:list={[heading.depth === 3 ? "ps-6" : "ps-3"]}>
+          <li class:list={[heading.depth === 3 ? "ps-6" : "ps-3", "pe-3"]}>
             <a
               href={`#${heading.slug}`}
               class="text-muted-foreground hover:text-foreground block text-sm leading-5 transition-colors"

@@ -248,11 +248,12 @@ tiny_async_gemm/
 ├── trace.py        # spans and busy-time accounting
 └── visualize.py    # static timeline plots
 tests/              # stdlib unittest suite
+notebook_helpers.py # notebook-only printing and demo helpers
 tiny_async_gemm_colab.ipynb  # guided CPU-only Colab labs
 ```
 
 ## Running in Colab
 
-The notebook's setup cell locates the package when opened from a local checkout
-and otherwise shallow-clones this repository into `/content` with sparse
-checkout. It runs entirely on CPU, including when the runtime has a T4 GPU.
+The notebook uses `notebooks/_colab_setup.py` to locate the package in a local
+checkout or sparse-clone the repository into `/content`. It runs entirely on
+CPU, including when the runtime has a T4 GPU.

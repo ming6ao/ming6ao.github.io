@@ -168,3 +168,50 @@
     }
   }
 }
+
+/* Move callouts and footnotes into the right margin on wide screens.
+   The note width is 13rem and the grid gap is 3rem, so the negative
+   margin pulls the note out of the text column into the reserved rail. */
+@media (min-width: 1280px) {
+  .app-prose {
+    overflow: visible;
+
+    > .callout,
+    > section.footnotes {
+      float: right;
+      clear: right;
+      width: 13rem;
+      margin: 0 calc(-1 * (13rem + 3rem)) 1.5rem 0;
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+
+    > .callout {
+      padding: 0.75rem;
+    }
+
+    > .callout .callout-title-icon svg,
+    > .callout .callout-fold-icon svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    > section.footnotes {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    > section.footnotes ol {
+      padding-left: 1rem;
+    }
+  }
+}
+
+/* Neutral color for definition, explanation, and reference margin notes. */
+[data-callout="definition"],
+[data-callout="explanation"],
+[data-callout="reference"] {
+  --rc-color-light: rgb(107 114 128);
+  --rc-color-dark: rgb(175 185 202);
+}

@@ -42,7 +42,19 @@ export default defineConfig({
         // Inline and display math via $...$ and $$...$$
         remarkMath,
       ],
-      rehypePlugins: [rehypeKatex, rehypeCallouts],
+      rehypePlugins: [
+        rehypeKatex,
+        [
+          rehypeCallouts,
+          {
+            callouts: {
+              definition: { title: "Definition" },
+              explanation: { title: "Explanation" },
+              reference: { title: "Reference" },
+            },
+          },
+        ],
+      ],
     }),
     shikiConfig: {
       themes: { light: "min-light", dark: "night-owl" },
