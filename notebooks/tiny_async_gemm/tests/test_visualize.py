@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 import unittest
 
-from tiny_async_gemm import run_scenario
+from tiny_async_gemm import run_scenario, sweep
 
 HAS_MATPLOTLIB = importlib.util.find_spec("matplotlib") is not None
 
@@ -42,6 +42,28 @@ class TimelinePlotTests(unittest.TestCase):
         self.assertIs(returned_fig, fig)
         self.assertIs(returned_ax, ax)
         self.assertEqual(ax.get_title(), "custom")
+        plt.close(fig)
+
+    def test_sweep_plot_draws_series(self) -> None:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        from tiny_async_gemm.visualize import plot_sweep
+
+        results = sweep("warp_specialized", "stages", [2, 4])
+        fig, ax = plot_sweep(
+            [("stages", results, "o")],
+            [2, 4],
+            metric="compute_utilization",
+            scale=100,
+            xlabel="ring stages",
+            ylabel="compute utilization (%)",
+            title="sweep",
+        )
+        self.assertEqual(ax.get_title(), "sweep")
+        self.assertEqual(len(ax.lines), 1)
         plt.close(fig)
 
 

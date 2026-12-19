@@ -157,3 +157,31 @@ def plot_timeline(
     else:
         fig.tight_layout()
     return fig, ax
+
+
+def plot_sweep(
+    series: Iterable[tuple[str | None, Iterable[RunResult], str]],
+    x_values: Iterable[float],
+    *,
+    metric: str,
+    scale: float = 1.0,
+    xlabel: str,
+    ylabel: str,
+    title: str,
+    figsize: tuple[float, float] = (7.5, 3.2),
+):
+    """Plot one metric across a sweep for one or more result series."""
+    import matplotlib.pyplot as plt
+
+    x_values = list(x_values)
+    fig, ax = plt.subplots(figsize=figsize)
+    has_label = False
+    for label, results, marker in series:
+        values = [scale * getattr(result.metrics, metric) for result in results]
+        ax.plot(x_values, values, marker=marker, label=label)
+        has_label = has_label or label is not None
+    ax.set(xlabel=xlabel, ylabel=ylabel, title=title)
+    ax.grid(alpha=0.3)
+    if has_label:
+        ax.legend()
+    return fig, ax
