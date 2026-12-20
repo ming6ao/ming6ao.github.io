@@ -1,60 +1,60 @@
-"""Train one model: autoregressive or masked diffusion.
+"""Train one arm of the tiny-diffusion comparison.
 
-The script fits the addition task from scratch and logs metrics to JSONL.
-Run one worker per GPU. Use launch.py to start both models at once.
+Both arms use the tiny-diffusion backbone, Tiny Shakespeare data, and upstream
+training defaults unless a flag overrides them. The only differences are the
+attention mask, the loss, and the optional learning-rate choice.
 
-Outputs (under --out, default ./results):
-    <arch>/seed<seed>/metrics.jsonl   one JSON object per evaluation
-    <arch>/seed<seed>/manifest.json   run settings, GPU name, parameter count
-    <arch>/seed<seed>/last.pt         model and optimizer state
-    <arch>/seed<seed>/worker.log      stdout and stderr from launch.py
-    <arch>/seed<seed>/done.json       final summary, written at the end
+Outputs under <out>/<arch>/seed<seed>/:
+    metrics.jsonl   one JSON object per evaluation
+    manifest.json   configuration, hardware, FLOPs, parameter count
+    last.pt         model, optimizer, scaler, RNG state (for samples/resume)
+    done.json       final summary
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import platform
 import subprocess
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import torch
 
+from data import load_data, sample_train_batch
+from evaluate import common_next_accuracy, diffusion_denoise_accuracy
+from flops import mfu as compute_mfu
+from flops import train_flops_per_step
 from model import ModelConfig, build_model, count_parameters
-from objectives import batch_loss
-from samplers import ar_generate, diffusion_generate
-from tasks import answer_len, make_split, prompt_len
 
 PRESETS = {
-    # CPU smoke test. Small shape, few steps. Runs in under a minute on a laptop.
-    "smoke": dict(
-        n_layers=2,
-        n_heads=2,
-        d_model=64,
-        steps=1500,
-        batch_size=128,
-        lr=1e-3,
-        warmup=50,
-        eval_every=500,
-        train_size=4000,
-        eval_size=500,
-    ),
-    # Kaggle shape from the plan: about 30 million parameters.
-    "full": dict(
-        n_layers=6,
-        n_heads=10,
-        d_model=640,
-        steps=4000,
-        batch_size=256,
-        lr=5e-4,
-        warmup=100,
-        eval_every=250,
-        train_size=9000,
-        eval_size=500,
-    ),
+    # Tiny CPU check. Same code path, much smaller model and data blocks.
+    "smoke": {
+        "model": {"n_layer": 2, "n_embd": 64, "n_head": 2, "block_size": 64},
+        "batch_size": 16,
+        "eval_batch_size": 32,
+        "steps": {"ar": 60, "diffusion": 60},
+        "eval_every": 20,
+        "lr": 3e-3,
+        "eval_stride": 128,
+        "denoise_windows": 128,
+        "timing_warmup": 5,
+    },
+    # nathanrs/tiny-diffusion v2.0.0 defaults. The upstream recipe uses
+    # 5,000 AR steps and 10,000 diffusion steps.
+    "full": {
+        "model": {"n_layer": 6, "n_embd": 384, "n_head": 6, "block_size": 256},
+        "batch_size": 64,
+        "eval_batch_size": 64,
+        "steps": {"ar": 5000, "diffusion": 10000},
+        "eval_every": 500,
+        "lr": 3e-4,
+        "eval_stride": 32,
+        "denoise_windows": 1024,
+        "timing_warmup": 20,
+    },
 }
 
 
@@ -62,63 +62,75 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--preset", choices=sorted(PRESETS), default="full")
     p.add_argument("--arch", choices=["ar", "diffusion"], required=True)
-    p.add_argument("--task", default="add")
-    p.add_argument("--digits", type=int, default=2, help="operand digit count")
-    p.add_argument("--eval-digits", type=int, default=None,
-                   help="digit count for evaluation; defaults to --digits")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--gpu", type=int, default=None,
-                   help="CUDA device index; -1 selects the CPU")
     p.add_argument("--out", default="results")
-    p.add_argument("--resume", action="store_true",
-                   help="load last.pt and continue from its step")
-    # Model shape.
-    p.add_argument("--n-layers", type=int, default=6)
-    p.add_argument("--n-heads", type=int, default=10)
-    p.add_argument("--d-model", type=int, default=640)
-    p.add_argument("--max-seq-len", type=int, default=64)
-    # Training.
-    p.add_argument("--steps", type=int, default=4000,
-                   help="total optimizer steps")
-    p.add_argument("--batch-size", type=int, default=256)
-    p.add_argument("--lr", type=float, default=5e-4)
-    p.add_argument("--min-lr-ratio", type=float, default=0.1)
-    p.add_argument("--warmup", type=int, default=100)
-    p.add_argument("--weight-decay", type=float, default=0.01)
-    p.add_argument("--grad-clip", type=float, default=1.0)
-    p.add_argument("--train-size", type=int, default=9000)
-    # Evaluation.
-    p.add_argument("--eval-every", type=int, default=250)
-    p.add_argument("--eval-size", type=int, default=500)
-    p.add_argument("--eval-batch-size", type=int, default=256)
-    p.add_argument("--diff-steps", default=None,
-                   help="comma separated step counts for diffusion eval; "
-                        "defaults to 1,2,answer length")
-    # Diffusion objective.
-    p.add_argument("--t-min", type=float, default=1e-3)
-    p.add_argument("--weighting", choices=["inv_t", "uniform"], default="inv_t")
+    p.add_argument("--data", default=None, help="optional path to Tiny Shakespeare data.txt")
+    p.add_argument("--gpu", type=int, default=0, help="CUDA index; -1 selects CPU")
+    p.add_argument("--steps", type=int, default=None, help="override optimizer steps")
+    p.add_argument("--lr", type=float, default=None)
+    p.add_argument("--batch-size", type=int, default=None)
+    p.add_argument("--eval-every", type=int, default=None)
+    p.add_argument("--eval-stride", type=int, default=None)
+    p.add_argument("--denoise-windows", type=int, default=None)
+    p.add_argument("--timing-warmup", type=int, default=None)
+    p.add_argument(
+        "--precision", choices=["auto", "fp32", "fp16", "bf16"], default="auto"
+    )
+    p.add_argument(
+        "--peak-tflops",
+        type=float,
+        default=None,
+        help="override the peak used for MFU (T4/L4/A100/V100 are automatic)",
+    )
+    p.add_argument("--resume", action="store_true")
     return p
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    pre, _ = build_parser().parse_known_args(argv)
-    parser = build_parser()
-    parser.set_defaults(**PRESETS[pre.preset])
-    return parser.parse_args(argv)
+def git_commit() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout.strip()
+        return out or None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
-def lr_at(step: int, total: int, peak: float, warmup: int, ratio: float) -> float:
-    if step < warmup:
-        return peak * (step + 1) / max(warmup, 1)
-    progress = (step - warmup) / max(total - warmup, 1)
-    progress = min(progress, 1.0)
-    cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
-    return peak * (ratio + (1.0 - ratio) * cosine)
+def resolve_precision(requested: str, device: torch.device) -> str:
+    if requested != "auto":
+        return requested
+    if device.type != "cuda":
+        return "fp32"
+    major, _ = torch.cuda.get_device_capability(device)
+    if major >= 8 and torch.cuda.is_bf16_supported():
+        return "bf16"
+    return "fp16"
 
 
-def cuda_index(device: torch.device) -> int:
-    """Return the integer index for CUDA allocation APIs."""
-    return device.index if device.index is not None else torch.cuda.current_device()
+def auto_peak_tflops(device: torch.device, precision: str) -> float | None:
+    if device.type != "cuda":
+        return None
+    name = torch.cuda.get_device_name(device).upper()
+    if "T4" in name:
+        return {"fp16": 65.0, "fp32": 8.1}.get(precision)
+    if "L4" in name:
+        return {"bf16": 121.0, "fp16": 121.0, "fp32": 30.3}.get(precision)
+    if "A100" in name:
+        return {"bf16": 312.0, "fp16": 312.0, "fp32": 19.5}.get(precision)
+    if "V100" in name:
+        return {"fp16": 125.0, "fp32": 15.7}.get(precision)
+    return None
+
+
+def peak_memory_mb(device: torch.device) -> float:
+    if device.type != "cuda":
+        return 0.0
+    return torch.cuda.max_memory_allocated(device) / 2**20
 
 
 def sync(device: torch.device) -> None:
@@ -126,255 +138,343 @@ def sync(device: torch.device) -> None:
         torch.cuda.synchronize(device)
 
 
-def peak_memory_mb(device: torch.device) -> float:
-    if device.type != "cuda":
-        return 0.0
-    return torch.cuda.max_memory_allocated(cuda_index(device)) / 2**20
-
-
-def eval_steps_for(args: argparse.Namespace, eval_digits: int) -> list[int]:
-    if args.arch == "ar":
+def load_metrics(path: Path) -> list[dict]:
+    if not path.exists():
         return []
-    if args.diff_steps:
-        steps = sorted({int(s) for s in args.diff_steps.split(",") if s.strip()})
-    else:
-        steps = sorted({1, 2, answer_len(eval_digits)})
-    return steps
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-@torch.no_grad()
-def evaluate(
-    model: torch.nn.Module,
-    arch: str,
-    prompt: torch.Tensor,
-    answer: torch.Tensor,
-    device: torch.device,
-    n_tokens: int,
-    diff_steps: list[int],
-    batch_size: int,
-) -> dict[str, float]:
-    """Exact-match accuracy on one split. Returns a dict of scores."""
-    was_training = model.training
-    model.eval()
-    n = prompt.shape[0]
-    result: dict[str, float] = {}
-
-    def run(steps: int) -> torch.Tensor:
-        correct = 0
-        for i in range(0, n, batch_size):
-            p = prompt[i : i + batch_size].to(device)
-            a = answer[i : i + batch_size].to(device)
-            if arch == "ar":
-                pred = ar_generate(model, p, n_tokens, greedy=True)
-            else:
-                pred = diffusion_generate(model, p, n_tokens, steps, greedy=True)
-            correct += int((pred == a).all(dim=1).sum().item())
-        return correct / n
-
-    if arch == "ar":
-        result["acc@seq"] = run(n_tokens)
-    else:
-        for steps in diff_steps:
-            result[f"acc@{steps}"] = run(steps)
-    model.train(was_training)
-    return result
-
-
-def git_commit() -> str | None:
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            capture_output=True, text=True, timeout=5, check=False,
-        ).stdout.strip()
-        return out or None
-    except (OSError, subprocess.SubprocessError):
-        return None
+def truncate_metrics(path: Path, keep_through_step: int) -> list[dict]:
+    rows = [r for r in load_metrics(path) if int(r.get("step", 0)) <= keep_through_step]
+    if path.exists():
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return rows
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = parse_args(argv)
-    eval_digits = args.eval_digits if args.eval_digits is not None else args.digits
-    max_seq = 3 * max(args.digits, eval_digits) + 3
-    if args.max_seq_len < max_seq:
-        args.max_seq_len = max_seq
+    args = build_parser().parse_args(argv)
+    preset = PRESETS[args.preset]
+    steps = args.steps if args.steps is not None else preset["steps"][args.arch]
+    lr = args.lr if args.lr is not None else preset["lr"]
+    batch_size = args.batch_size if args.batch_size is not None else preset["batch_size"]
+    eval_every = args.eval_every if args.eval_every is not None else preset["eval_every"]
+    eval_stride = args.eval_stride if args.eval_stride is not None else preset["eval_stride"]
+    denoise_windows = (
+        args.denoise_windows
+        if args.denoise_windows is not None
+        else preset["denoise_windows"]
+    )
+    timing_warmup = (
+        args.timing_warmup if args.timing_warmup is not None else preset["timing_warmup"]
+    )
+    if eval_every <= 0 or steps <= 0:
+        raise ValueError("steps and eval_every must be positive")
 
-    if args.gpu is None:
-        use_cuda = torch.cuda.is_available()
-        device = torch.device("cuda:0" if use_cuda else "cpu")
-    elif args.gpu >= 0 and torch.cuda.is_available():
+    if args.gpu >= 0 and torch.cuda.is_available():
         device = torch.device(f"cuda:{args.gpu}")
     else:
         device = torch.device("cpu")
 
+    precision = resolve_precision(args.precision, device)
+    if precision in ("fp16", "bf16") and device.type != "cuda":
+        raise ValueError(f"precision={precision} requires a CUDA device")
+    if precision == "bf16" and device.type == "cuda" and not torch.cuda.is_bf16_supported():
+        raise ValueError("this GPU does not support bfloat16 autocast")
+
+    data = load_data(args.data)
+    cfg = ModelConfig(vocab_size=data.vocab_size, **preset["model"])
+    run_dir = Path(args.out) / args.arch / f"seed{args.seed}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    metrics_path = run_dir / "metrics.jsonl"
+    checkpoint_path = run_dir / "last.pt"
+
     torch.manual_seed(args.seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(args.seed)
-
-    run_dir = Path(args.out) / args.arch / f"seed{args.seed}"
-    run_dir.mkdir(parents=True, exist_ok=True)
-
-    train_prompt, train_answer = make_split(
-        task=args.task, digits=args.digits, split="train", size=args.train_size
-    )
-    eval_prompt, eval_answer = make_split(
-        task=args.task, digits=eval_digits, split="test", size=args.eval_size
-    )
-    n_tokens = answer_len(eval_digits)
-    diff_steps = eval_steps_for(args, eval_digits)
-
-    cfg = ModelConfig(
-        max_seq_len=args.max_seq_len,
-        n_layers=args.n_layers,
-        n_heads=args.n_heads,
-        d_model=args.d_model,
-    )
-    model = build_model(cfg, args.arch).to(device)
-    if device.type == "cuda":
-        # The allocator is initialized by the model transfer above. Resetting
-        # before any GPU allocation fails on PyTorch builds with lazy init.
-        torch.cuda.reset_peak_memory_stats(cuda_index(device))
+    model = build_model(cfg, args.arch, seed=args.seed).to(device)
     n_params = count_parameters(model)
-    params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(
-        params, lr=args.lr, betas=(0.9, 0.95), weight_decay=args.weight_decay
+    flops_per_step = train_flops_per_step(cfg, batch_size, args.arch)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+    amp_dtype = (
+        torch.float16
+        if precision == "fp16"
+        else torch.bfloat16
+        if precision == "bf16"
+        else None
     )
+    use_scaler = precision == "fp16" and device.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=True) if use_scaler else None
 
+    data_gen = torch.Generator(device="cpu").manual_seed(args.seed + 1)
+    noise_gen = torch.Generator(device=device).manual_seed(args.seed + 2)
+
+    # Counters for clean training-step efficiency (evaluation and checkpointing
+    # happen outside these timers).
     start_step = 0
-    if args.resume and (run_dir / "last.pt").exists():
-        state = torch.load(run_dir / "last.pt", map_location=device, weights_only=True)
+    resumed = False
+    elapsed_step_s = 0.0
+    timed_s = 0.0
+    timed_steps = 0
+    timed_tokens = 0
+    timed_loss_tokens = 0
+    loss_tokens_total = 0
+    eval_s = 0.0
+    last_metrics: dict | None = None
+
+    if args.resume and checkpoint_path.exists():
+        state = torch.load(checkpoint_path, map_location=device, weights_only=False)
+        if (
+            state.get("arch") != args.arch
+            or state.get("seed") != args.seed
+            or state.get("cfg") != cfg.to_dict()
+        ):
+            raise ValueError("checkpoint does not match arch, seed, or model config")
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
+        if scaler is not None and state.get("scaler"):
+            scaler.load_state_dict(state["scaler"])
         start_step = int(state["step"])
+        elapsed_step_s = float(state.get("elapsed_step_s", 0.0))
+        timed_s = float(state.get("timed_s", 0.0))
+        timed_steps = int(state.get("timed_steps", 0))
+        timed_tokens = int(state.get("timed_tokens", 0))
+        timed_loss_tokens = int(state.get("timed_loss_tokens", 0))
+        loss_tokens_total = int(state.get("loss_tokens_total", 0))
+        eval_s = float(state.get("eval_s", 0.0))
+        data_gen.set_state(state["data_gen_state"])
+        noise_gen.set_state(state["noise_gen_state"])
+        torch.set_rng_state(state["torch_rng_state"])
+        if device.type == "cuda" and state.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state_all(state["cuda_rng_state"])
+        resumed = True
+        rows = truncate_metrics(metrics_path, start_step)
+        last_metrics = rows[-1] if rows else None
+        print(f"[{args.arch}] resumed seed={args.seed} at step {start_step}", flush=True)
 
+    peak = (
+        args.peak_tflops
+        if args.peak_tflops is not None
+        else auto_peak_tflops(device, precision)
+    )
+    peak_source = "override" if args.peak_tflops is not None else "table"
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+
+    device_name = (
+        torch.cuda.get_device_name(device)
+        if device.type == "cuda"
+        else platform.processor() or "cpu"
+    )
     manifest = {
         "arch": args.arch,
-        "task": args.task,
-        "digits": args.digits,
-        "eval_digits": eval_digits,
         "seed": args.seed,
+        "resumed": resumed,
         "preset": args.preset,
+        "steps": steps,
+        "batch_size": batch_size,
+        "block_size": cfg.block_size,
+        "lr": lr,
+        "eval_every": eval_every,
+        "eval_stride": eval_stride,
+        "denoise_windows": denoise_windows,
+        "timing_warmup": timing_warmup,
+        "precision": precision,
+        "peak_tflops": peak,
+        "peak_source": peak_source,
         "device": str(device),
-        "device_name": (
-            torch.cuda.get_device_name(cuda_index(device))
-            if device.type == "cuda"
-            else platform.processor()
-        ),
+        "device_name": device_name,
         "torch": torch.__version__,
+        "cuda": torch.version.cuda,
         "python": platform.python_version(),
         "git_commit": git_commit(),
-        "n_params": n_params,
         "model": cfg.to_dict(),
-        "train_examples": int(train_prompt.shape[0]),
-        "eval_examples": int(eval_prompt.shape[0]),
-        "prompt_len": prompt_len(eval_digits),
-        "answer_len": n_tokens,
-        "diff_steps": diff_steps,
-        "t_min": args.t_min,
-        "weighting": args.weighting,
+        "n_params": n_params,
+        "flops_per_step": flops_per_step,
+        "dataset": {
+            "total_chars": data.total_chars,
+            "vocab_size": data.vocab_size,
+            "train_chars": data.train.numel(),
+            "val_chars": data.val.numel(),
+            "test_chars": data.test.numel(),
+            "train_range": data.train_range,
+            "val_range": data.val_range,
+            "test_range": data.test_range,
+        },
+        "optimizer": {"name": "AdamW", "lr": lr, "betas": [0.9, 0.999], "weight_decay": 0.01},
         "args": vars(args),
     }
     (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    metrics_path = run_dir / "metrics.jsonl"
-    data_gen = torch.Generator().manual_seed(args.seed + 7)
-    noise_gen = torch.Generator(device=device).manual_seed(args.seed + 13)
+    if peak is None and timed_steps == 0:
+        print(
+            f"[{args.arch}] note: no MFU peak for {device_name!r} / {precision}; "
+            "pass --peak-tflops to enable MFU.",
+            flush=True,
+        )
 
     print(
-        f"[{args.arch}] seed={args.seed} params={n_params:,} device={device} "
-        f"steps={args.steps} batch={args.batch_size}",
+        f"[{args.arch}] seed={args.seed} params={n_params:,} device={device_name} "
+        f"precision={precision} steps={steps} batch={batch_size} "
+        f"flops/step={flops_per_step / 1e12:.3f}T peak={peak}",
         flush=True,
     )
 
-    tokens_done = 0
-    train_time = 0.0
+    if last_metrics is not None and start_step >= steps:
+        done = {
+            **last_metrics,
+            "n_params": n_params,
+            "device_name": device_name,
+            "precision": precision,
+            "peak_tflops": peak,
+        }
+        (run_dir / "done.json").write_text(json.dumps(done, indent=2) + "\n")
+        print(f"[{args.arch}] already complete at step {start_step}", flush=True)
+        return
+
     loss_sum = 0.0
     loss_count = 0
-    last_metrics: dict = {}
 
-    for step in range(start_step + 1, args.steps + 1):
-        lr = lr_at(step - 1, args.steps, args.lr, args.warmup, args.min_lr_ratio)
-        for group in optimizer.param_groups:
-            group["lr"] = lr
-
-        idx = torch.randint(
-            0, train_prompt.shape[0], (args.batch_size,), generator=data_gen
+    for step in range(start_step + 1, steps + 1):
+        x, y, mask = sample_train_batch(
+            data, args.arch, batch_size, cfg.block_size, data_gen, noise_gen, device
         )
-        prompt = train_prompt[idx].to(device)
-        answer = train_answer[idx].to(device)
-
         sync(device)
         t0 = time.perf_counter()
-        loss = batch_loss(
-            args.arch,
-            model,
-            prompt,
-            answer,
-            t_min=args.t_min,
-            weighting=args.weighting,
-            generator=noise_gen,
-        )
         optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        if args.grad_clip and args.grad_clip > 0:
-            torch.nn.utils.clip_grad_norm_(params, args.grad_clip)
-        optimizer.step()
+        ctx = (
+            torch.autocast(device_type=device.type, dtype=amp_dtype)
+            if amp_dtype is not None
+            else nullcontext()
+        )
+        with ctx:
+            _, loss = model(x, y, mask)
+        if scaler is not None:
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            loss.backward()
+            optimizer.step()
         sync(device)
-        step_time = time.perf_counter() - t0
+        step_s = time.perf_counter() - t0
 
-        train_time += step_time
-        tokens_done += args.batch_size * int(prompt.shape[1] + answer.shape[1])
-        loss_sum += float(loss.item())
+        elapsed_step_s += step_s
+        loss_sum += float(loss.detach().item())
         loss_count += 1
+        tokens_this_step = batch_size * cfg.block_size
+        loss_tokens_this_step = (
+            tokens_this_step if args.arch == "ar" else int(mask.sum().item())
+        )
+        loss_tokens_total += loss_tokens_this_step
+        if step > timing_warmup:
+            timed_s += step_s
+            timed_steps += 1
+            timed_tokens += tokens_this_step
+            timed_loss_tokens += loss_tokens_this_step
 
-        if step % args.eval_every == 0 or step == args.steps:
-            scores = evaluate(
-                model, args.arch, eval_prompt, eval_answer, device,
-                n_tokens, diff_steps, args.eval_batch_size,
-            )
-            primary = (
-                scores["acc@seq"] if args.arch == "ar"
-                else scores[f"acc@{n_tokens}"]
-            )
-            last_metrics = {
-                "step": step,
-                "elapsed_s": round(train_time, 3),
-                "train_loss": round(loss_sum / max(loss_count, 1), 5),
-                "lr": lr,
-                "tokens_per_second": round(tokens_done / max(train_time, 1e-9), 1),
-                "train_tokens": tokens_done,
-                "train_flops": 6 * n_params * tokens_done,
-                "peak_memory_mb": round(peak_memory_mb(device), 1),
-                "acc": primary,
-                **scores,
-            }
-            with metrics_path.open("a") as f:
-                f.write(json.dumps(last_metrics) + "\n")
-            print(
-                f"[{args.arch}] step {step}/{args.steps} loss={last_metrics['train_loss']:.4f} "
-                f"acc={primary:.4f} tok/s={last_metrics['tokens_per_second']:.0f} "
-                f"mem={last_metrics['peak_memory_mb']:.0f}MB",
-                flush=True,
-            )
-            torch.save(
-                {
-                    "model": model.state_dict(),
-                    "optimizer": optimizer.state_dict(),
-                    "step": step,
-                    "cfg": cfg.to_dict(),
-                    "arch": args.arch,
-                },
-                run_dir / "last.pt",
-            )
-            loss_sum = 0.0
-            loss_count = 0
+        is_final = step == steps
+        if not (step % eval_every == 0 or is_final):
+            continue
 
+        eval_t0 = time.perf_counter()
+        val_acc = common_next_accuracy(
+            model, data, args.arch, "val", device,
+            batch_size=preset["eval_batch_size"], stride=eval_stride,
+        )
+        test_acc = None
+        denoise_acc = None
+        if is_final:
+            test_acc = common_next_accuracy(
+                model, data, args.arch, "test", device,
+                batch_size=preset["eval_batch_size"], stride=eval_stride,
+            )
+            if args.arch == "diffusion":
+                denoise_acc = diffusion_denoise_accuracy(
+                    model, data, "test", device=device,
+                    stride=max(16, eval_stride * 2),
+                    max_windows=denoise_windows,
+                    batch_size=preset["eval_batch_size"],
+                    seed=args.seed,
+                )
+        eval_s += time.perf_counter() - eval_t0
+
+        mfu_value = compute_mfu(flops_per_step * timed_steps, timed_s, peak)
+        row = {
+            "arch": args.arch,
+            "seed": args.seed,
+            "step": step,
+            "resumed": resumed,
+            "train_loss": round(loss_sum / max(loss_count, 1), 5),
+            "train_s": round(elapsed_step_s, 3),
+            "wall_s": round(elapsed_step_s + eval_s, 1),
+            "eval_s": round(eval_s, 3),
+            "step_ms": round(1000 * timed_s / timed_steps, 3) if timed_steps else None,
+            "processed_tokens_per_s": round(timed_tokens / timed_s, 1) if timed_s > 0 else None,
+            "loss_tokens_per_s": round(timed_loss_tokens / timed_s, 1) if timed_s > 0 else None,
+            "processed_tokens": step * batch_size * cfg.block_size,
+            "loss_tokens": loss_tokens_total,
+            "flops_per_step": flops_per_step,
+            "cumulative_flops": step * flops_per_step,
+            "timed_steps": timed_steps,
+            "timed_s": round(timed_s, 3),
+            "mfu": round(mfu_value, 6) if mfu_value is not None else None,
+            "peak_memory_mb": round(peak_memory_mb(device), 1),
+            "val_acc": round(val_acc, 6),
+            "test_acc": round(test_acc, 6) if test_acc is not None else None,
+            "denoise_acc": denoise_acc,
+        }
+        last_metrics = row
+        with metrics_path.open("a") as handle:
+            handle.write(json.dumps(row) + "\n")
+
+        mfu_text = f"{100 * mfu_value:.1f}%" if mfu_value is not None else "n/a"
+        test_text = f" test={test_acc:.4f}" if test_acc is not None else ""
+        print(
+            f"[{args.arch}] step {step}/{steps} loss={row['train_loss']:.4f} "
+            f"val={val_acc:.4f}{test_text} step_ms={row['step_ms']} "
+            f"tok/s={row['processed_tokens_per_s']} mfu={mfu_text} "
+            f"mem={row['peak_memory_mb']:.0f}MB",
+            flush=True,
+        )
+
+        # Checkpoint outside the timed training step. It also makes samples and
+        # resume work without a separate save command.
+        state = {
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scaler": scaler.state_dict() if scaler is not None else None,
+            "step": step,
+            "cfg": cfg.to_dict(),
+            "arch": args.arch,
+            "seed": args.seed,
+            "elapsed_step_s": elapsed_step_s,
+            "timed_s": timed_s,
+            "timed_steps": timed_steps,
+            "timed_tokens": timed_tokens,
+            "timed_loss_tokens": timed_loss_tokens,
+            "loss_tokens_total": loss_tokens_total,
+            "eval_s": eval_s,
+            "data_gen_state": data_gen.get_state(),
+            "noise_gen_state": noise_gen.get_state(),
+            "torch_rng_state": torch.get_rng_state(),
+            "cuda_rng_state": (
+                torch.cuda.get_rng_state_all() if device.type == "cuda" else None
+            ),
+        }
+        torch.save(state, checkpoint_path)
+        loss_sum = 0.0
+        loss_count = 0
+
+    assert last_metrics is not None
     done = {
         **last_metrics,
         "n_params": n_params,
-        "device_name": manifest["device_name"],
+        "device_name": device_name,
+        "precision": precision,
+        "peak_tflops": peak,
     }
     (run_dir / "done.json").write_text(json.dumps(done, indent=2) + "\n")
-    print(f"[{args.arch}] done. final accuracy={last_metrics.get('acc')}", flush=True)
+    print(f"[{args.arch}] done. test_acc={last_metrics.get('test_acc')}", flush=True)
 
 
 if __name__ == "__main__":
