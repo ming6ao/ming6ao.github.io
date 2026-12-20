@@ -8,128 +8,53 @@ tags:
   - diffusion
   - autoregressive
   - transformers
-description: "A draft experiment comparing autoregressive and masked diffusion language models trained from scratch on the same synthetic addition task with the same transformer."
+description: "A compute-matched comparison of the autoregressive and diffusion character models from tiny-diffusion on Tiny Shakespeare."
 ---
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/ar-vs-diffusion-colab.ipynb)
+
 > [!NOTE]
-> This post is a draft. The experiment code and driver notebook are ready, but the full T4 run and its results are still pending. Numbers and analysis will be added once the run finishes.
+> This post is a draft. The harness and Colab notebook are ready; the T4 training runs are pending, so the results section will be filled in after they finish.
 
-Autoregressive and diffusion language models are often compared as if they were different architectures. In this experiment they are not. Both models use the same transformer, the same parameter count, the same initialization, and the same optimizer. Only two things change: the attention mask and the training objective.
+Autoregressive (AR) and diffusion language models are often compared as if they were different architectures. They do not have to be. The [tiny-diffusion](https://github.com/nathanrs/tiny-diffusion) project shows this cleanly: a small GPT and a masked diffusion model share almost all of their code on Tiny Shakespeare. This post adds a simple, compute-matched comparison on top of it.
 
-The testbed is a synthetic addition task. Every model trains from scratch on two-digit sums and is evaluated by exact-match accuracy on held-out examples. That keeps the experiment small enough to run on two T4 GPUs and makes the difference between the two objectives easy to isolate.
+The backbone, tokenizer, data, optimizer, and sampling algorithms come from tiny-diffusion v2.0.0 (MIT license). The [Colab notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/ar-vs-diffusion-colab.ipynb) runs the whole comparison on one GPU, and the code lives in [`experiments/ar-vs-diffusion/`](https://github.com/ming6ao/ming6ao.github.io/tree/main/experiments/ar-vs-diffusion).
 
-> [!DEFINITION] Autoregressive and diffusion language models
-> An autoregressive (AR) language model predicts each token from the tokens before it, using causal attention. A masked diffusion language model starts from masked answer tokens and learns to recover them, using bidirectional attention over the prompt and the partially masked answer.
+## One backbone, two objectives
 
-## One transformer, two masks
+Both models are a six-layer, 384-wide, six-head character transformer with RoPE, QK RMSNorm, a squared-ReLU MLP, and about 10.7 million parameters. They share the same 66-symbol vocabulary, the same initialization for a given seed, and the same Tiny Shakespeare data.
 
-The shared model is a decoder-only transformer with RMSNorm, a GELU MLP, learned positional embeddings, and tied input and output embeddings. The only architectural switch is `causal`:
+Only three things change:
 
-- **Autoregressive:** causal attention. Position $i$ sees only positions $0$ through $i$.
-- **Masked diffusion:** bidirectional attention. Every position sees the prompt and the current answer state.
+|               | Autoregressive                                 | Diffusion                                           |
+| ------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Attention     | Causal                                         | Bidirectional                                       |
+| Training loss | Next-character cross-entropy at every position | Cross-entropy only on masked characters             |
+| Sampling      | One character at a time, left to right         | Fill a masked block in confidence-threshold batches |
 
-Both models have the same number of trainable parameters to the last parameter. For the `full` preset that is 29,548,800 parameters.
+The diffusion model is tiny-diffusion's simple masked objective. For each training sequence it samples a mask rate $t$ uniformly from $[0, 1]$, masks each character independently with probability $t$, and trains on the masked positions. It is a masked-token denoising objective, not the $1/t$-weighted MDLM bound, and its loss is not directly comparable to AR's next-token loss.
 
-The implementation lives in `experiments/ar-vs-diffusion/`:
+The important training difference is supervision. AR gets a loss-bearing target at every position. Diffusion gets a loss at every position only with probability $t$; with $t \sim U[0,1]$, about half the characters contribute to the loss on average. Every step still runs the full 256-character block through the transformer, so the two objectives do almost the same forward and backward work per step even though diffusion uses fewer targets.
 
-| File                  | Purpose                                                    |
-| --------------------- | ---------------------------------------------------------- |
-| `tasks.py`            | Token layout and the addition task generator               |
-| `model.py`            | Shared transformer; `causal` selects the model family      |
-| `objectives.py`       | Autoregressive cross-entropy and the masked diffusion loss |
-| `samplers.py`         | Greedy decoders for both models                            |
-| `train.py`            | One worker: trains one model and writes metrics            |
-| `launch.py`           | Starts one worker per GPU and prints a summary table       |
-| `kaggle_driver.ipynb` | Runs one pair of models on a Kaggle T4 x2 session          |
+Generation is different in a way training is not. AR is parallel during training but sequential at sampling time, one forward pass per character. Diffusion refines a whole masked block in parallel: positions above a confidence threshold are filled at each step, and the rest stay masked. That can produce several characters per forward pass, but it has no causal KV cache and may need several passes to finish a block.
 
-## Autoregressive objective
+## What "matched" means here
 
-The autoregressive model sees the prompt $x$ and earlier answer tokens $y_{<t}$, and predicts the next answer token $y_t$. The loss is the mean cross-entropy over the answer positions only:
+tiny-diffusion's default recipe trains AR for 5,000 steps and diffusion for 10,000. The extra diffusion steps roughly equalize the number of loss-bearing characters, but not the training compute: the diffusion run processes twice as many blocks through the network. It is an equal-supervision recipe, not a compute-matched one.
 
-$$
-\mathcal{L}_{\mathrm{AR}}
-= -\frac{1}{|y|} \sum_{t=1}^{|y|} \log p_\theta(y_t \mid x, y_{<t})
-$$
+The notebook supports both views:
 
-The prompt is never a target. During training, the full sequence is shifted by one token so that each position predicts the next token, and the logits over the prompt region are discarded.
+- **Upstream recipe:** 5,000 AR steps versus 10,000 diffusion steps.
+- **Matched compute:** both arms train to the same step cap (10,000 by default), and accuracy is plotted against cumulative model FLOPs and against training-step time.
 
-## Masked diffusion objective
+The evaluation is also shared. The dataset is split into disjoint train, validation, and test regions. Both models answer the same next-character question on fixed test windows: given the same 255 real characters and nothing to the right, predict the next character. AR reads the prefix; diffusion reads the prefix followed by one mask token. Diffusion's native masked-denoising accuracy is reported separately because the prefix-only question does not test its ability to use right-hand context.
 
-The diffusion model keeps the prompt visible and corrupts the answer. For each example, a mask rate $t$ is sampled uniformly from $[t_{\min}, 1]$. Each answer token is then independently replaced by the mask token with probability $t$. The model sees the prompt plus the noisy answer $\tilde{y}$ and predicts the original token at every masked position.
+For compute efficiency, the harness counts model FLOPs in the transformer and output head, including active attention entries, forward plus backward. Evaluation, checkpointing, and sampling are excluded from the step timer. MFU is model FLOPs divided by training-step time times the GPU's peak throughput, using FP16 on a T4 (65 TFLOPS). One step of the diffusion model costs about 5% more FLOPs than one AR step in this setup because its attention is bidirectional; the comparison uses measured FLOPs rather than assuming equal-cost steps.
 
-The implementation follows the absorbing (masked) diffusion formulation from [Sahoo et al., 2024](https://arxiv.org/abs/2406.07524). With the `inv_t` weighting, each sequence contributes its masked cross-entropy divided by its mask rate:
+## Results
 
-$$
-\mathcal{L}_{\mathrm{MDM}}
-= \mathbb{E}_{t \sim U[t_{\min}, 1]}
-\left[
-\frac{1}{t} \,
-\mathbb{E}_{\tilde{y} \mid y, t}
-\left[
-\frac{1}{|\{i : m_i = 1\}|}
-\sum_{i : m_i = 1}
--\log p_\theta(y_i \mid x, \tilde{y})
-\right]
-\right]
-$$
-
-Here $m_i = 1$ means answer position $i$ was masked. The code computes the mean over masked positions per sequence and then averages over the batch. The mask token is blocked from the output distribution, so a model can never predict it.
-
-> [!DEFINITION] Mask rate and absorbing diffusion
-> The mask rate $t$ is the probability that an answer token is replaced by the mask token. In absorbing diffusion, the mask state is absorbing: once a token is masked, the forward process keeps it masked until denoising reveals it. The reverse process predicts the clean token from the current noisy sequence.
-
-## Decoding
-
-Both models use greedy decoding during evaluation.
-
-- **Autoregressive:** one forward pass per answer token, left to right. For a two-digit addition the answer has three tokens, so decoding takes three passes.
-- **Diffusion:** start from a fully masked answer and denoise it in a fixed number of steps. At each step the model predicts all masked positions, then reveals the most confident positions and keeps the rest masked. Each step reveals an equal share of the remaining positions, and the final step reveals everything left. One pass per denoising step.
-
-The diffusion evaluation reports accuracy at several step counts (`acc@1`, `acc@2`, and `acc@3` for two-digit answers), alongside the autoregressive `acc@seq`. This separates the quality of the learned distribution from the cost of the sampler.
-
-## Task and training setup
-
-Each example is a zero-padded addition problem. The prompt is `a+b=` and the answer is the three-digit zero-padded sum. The vocabulary has 13 tokens: the digits `0` through `9`, `+`, `=`, and the mask token `#`.
-
-The train and test splits use a fixed split seed independent of the model seed, so every run sees the same data. The two presets are:
-
-| Preset  | Layers | Width | Heads | Parameters | Steps | Batch | Train / eval |
-| ------- | -----: | ----: | ----: | ---------: | ----: | ----: | -----------: |
-| `smoke` |      2 |    64 |     2 |    103,552 | 1,500 |   128 |  4,000 / 500 |
-| `full`  |      6 |   640 |    10 | 29,548,800 | 4,000 |   256 |  9,000 / 500 |
-
-Both models use AdamW with a cosine learning-rate schedule and a short warmup. The `full` preset uses a peak learning rate of $5 \times 10^{-4}$, 100 warmup steps, and evaluation every 250 steps. The `smoke` preset is a CPU check that runs both models in under a minute.
-
-Each run writes a `manifest.json`, a JSONL metrics file, a checkpoint, and a final `done.json`. The metrics include step, wall-clock training time, training loss, tokens per second, training token count, an estimated training floating-point count (`6 * parameters * tokens`), peak GPU memory, and exact-match accuracy.
-
-## Running the experiment
-
-The [Kaggle driver notebook](https://github.com/ming6ao/ming6ao.github.io/blob/main/experiments/ar-vs-diffusion/kaggle_driver.ipynb) runs one seed of the pair on a T4 x2 session. Upload `experiments/ar-vs-diffusion/` as a Kaggle dataset, attach it to a notebook with the GPU T4 x2 accelerator, and run all cells. The driver installs nothing and reads its settings from `DRIVER_*` environment variables:
-
-- `DRIVER_PRESET=full` for the real run, or `smoke` for a small check.
-- `DRIVER_SEEDS=0` by default; pass a comma-separated list to run several seeds.
-- `DRIVER_GPUS=0,1` gives the autoregressive model one T4 and the diffusion model the other.
-
-`launch.py` starts both workers at the same time, each with its own `CUDA_VISIBLE_DEVICES` value. The driver then copies the small result files into `output/` and writes a merged `results.csv`.
-
-For a local CPU check:
-
-```bash
-python launch.py --gpus -1 --preset smoke --out results_local
-```
-
-## Results status
-
-This draft does not yet include the full T4 measurements. The pending results section should report, for each seed and both models:
-
-- Exact-match accuracy on the held-out test split, including diffusion accuracy across denoising step counts.
-- Wall-clock training time, tokens per second, and peak GPU memory.
-- Parameter count and estimated training FLOPs, to confirm the comparison is matched.
-- The accuracy and loss curves over training, so convergence speed is visible and not just the final point.
+Pending the T4 runs. The notebook prints the final validation and test accuracy, MFU, step time, peak memory, the accuracy-versus-compute and accuracy-versus-time curves, and sample generations. I will add the table and plot here once the runs finish.
 
 ## Limits
 
-- **Synthetic task.** Two-digit addition tests algorithmic learning in a small vocabulary. It is not a proxy for open-ended language modeling.
-- **Small models.** Both models are trained from scratch at about 30 million parameters. The relative cost of attention and the number of denoising steps will differ at larger scale.
-- **Greedy decoding only.** The experiment compares greedy AR decoding with greedy diffusion denoising. It does not measure sampling quality or diversity.
-- **Forward-pass accounting.** One AR pass emits one token, while one diffusion pass predicts every masked position. Wall-clock time and forward-pass count answer different questions, so both belong in the results table.
+This is one small character-level dataset and one 10.7 million-parameter model. The common accuracy is a prefix-only next-character question, so it does not capture diffusion's possible advantage on infilling. Sampling uses tiny-diffusion's threshold rule, and the AR sampler in the notebook has no KV cache, so its generation timing is not a serving benchmark. The comparison is meant to isolate the training objectives at a scale that fits in a Colab notebook.

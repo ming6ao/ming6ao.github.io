@@ -1,21 +1,17 @@
-"""Start one training worker per GPU, one architecture per GPU.
+"""Run paired AR/diffusion workers sequentially on one GPU (or CPU).
 
-With two GPUs and one seed, launch.py runs the autoregressive model on GPU 0
-and the diffusion model on GPU 1 at the same time. Each worker writes its own
-log file, metrics file, and checkpoint.
-
-Usage:
-    python launch.py --gpus 0,1 --seeds 0,1,2 --preset full --digits 2
-    python launch.py --gpus 0 --seeds 0 --preset smoke --out results_local
-
-Every argument that launch.py does not use goes to train.py unchanged.
+For fair timing, the two arms never share the GPU concurrently. Their order is
+alternated across seeds: even seeds run ar then diffusion; odd seeds reverse.
+Extra arguments that launch.py does not use are passed through to train.py.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -24,97 +20,157 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gpus", default="0,1", help="comma separated GPU indexes")
-    parser.add_argument("--seeds", default="0", help="comma separated seeds")
-    parser.add_argument(
-        "--archs", default="ar,diffusion", help="comma separated architecture names"
-    )
-    parser.add_argument("--out", default="results")
-    parser.add_argument(
-        "--skip-done",
-        action="store_true",
-        help="skip a run when done.json already exists",
-    )
-    args, passthrough = parser.parse_known_args()
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--gpu", type=int, default=0, help="CUDA index; -1 selects CPU")
+    p.add_argument("--seeds", default="0", help="comma separated seeds")
+    p.add_argument("--archs", default="ar,diffusion", help="comma separated arms")
+    p.add_argument("--preset", choices=["smoke", "full"], default="full")
+    p.add_argument("--out", default="results")
+    p.add_argument("--steps", type=int, default=None, help="override both arms")
+    p.add_argument("--ar-steps", type=int, default=None)
+    p.add_argument("--diff-steps", type=int, default=None)
+    p.add_argument("--skip-done", action="store_true")
+    return p
 
-    gpus = [int(g) for g in args.gpus.split(",") if g.strip()]
-    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
-    archs = [a.strip() for a in args.archs.split(",") if a.strip()]
-    out_root = Path(args.out)
 
-    if len(gpus) < len(archs):
-        print(
-            f"note: {len(archs)} models need {len(archs)} GPUs, "
-            f"only {len(gpus)} given; models share devices in turn"
+def run_one(cmd: list[str], log_path: Path, env: dict[str, str]) -> int:
+    print("$", " ".join(shlex.quote(part) for part in cmd), flush=True)
+    with log_path.open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            cwd=str(HERE),
+            bufsize=1,
         )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            log.write(line)
+            log.flush()
+            print(line, end="", flush=True)
+        return proc.wait()
 
-    failed = False
 
-    for seed in seeds:
-        procs: list[tuple[str, subprocess.Popen, Path]] = []
-        for i, arch in enumerate(archs):
-            gpu = gpus[i % len(gpus)]
-            run_dir = out_root / arch / f"seed{seed}"
-            run_dir.mkdir(parents=True, exist_ok=True)
-            if args.skip_done and (run_dir / "done.json").exists():
-                print(f"[launch] skip {arch} seed {seed}: done.json exists")
-                continue
-            cmd = [
-                sys.executable,
-                str(HERE / "train.py"),
-                *passthrough,
-                "--arch",
-                arch,
-                "--seed",
-                str(seed),
-                "--gpu",
-                "0",
-                "--out",
-                str(out_root),
-            ]
-            env = dict(os.environ)
-            env["CUDA_VISIBLE_DEVICES"] = str(gpu)
-            log_path = run_dir / "worker.log"
-            log_file = log_path.open("w")
-            print(
-                f"[launch] seed {seed}: {arch} on GPU {gpu} "
-                f"(log: {log_path})",
-                flush=True,
-            )
-            proc = subprocess.Popen(
-                cmd,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,
-                env=env,
-                cwd=str(HERE),
-            )
-            procs.append((arch, proc, log_path))
-        t0 = time.perf_counter()
-        for arch, proc, log_path in procs:
-            code = proc.wait()
-            if code != 0:
-                failed = True
-                print(f"[launch] {arch} seed {seed} failed with code {code}. See {log_path}")
-        if procs:
-            print(f"[launch] seed {seed} group finished in {time.perf_counter() - t0:.1f}s")
-
-    # Summary of every finished run.
-    print("\narch       seed  step  accuracy  wall_s  tok/s      peak_MB  params")
+def summary_rows(out_root: Path, archs: list[str], seeds: list[int]) -> list[dict]:
+    rows = []
     for arch in archs:
         for seed in seeds:
             done_path = out_root / arch / f"seed{seed}" / "done.json"
             if not done_path.exists():
                 continue
             done = json.loads(done_path.read_text())
-            print(
-                f"{arch:<10} {seed:>4}  {done.get('step', 0):>4}  "
-                f"{done.get('acc', float('nan')):>8.4f}  "
-                f"{done.get('elapsed_s', 0):>6.1f}  "
-                f"{done.get('tokens_per_second', 0):>6.0f}  "
-                f"{done.get('peak_memory_mb', 0):>8.0f}  {done.get('n_params', 0):>8,}"
+            rows.append(
+                {
+                    "arch": arch,
+                    "seed": seed,
+                    "step": done.get("step"),
+                    "n_params": done.get("n_params"),
+                    "val_acc": done.get("val_acc"),
+                    "test_acc": done.get("test_acc"),
+                    "train_s": done.get("train_s"),
+                    "step_ms": done.get("step_ms"),
+                    "processed_tokens_per_s": done.get("processed_tokens_per_s"),
+                    "loss_tokens_per_s": done.get("loss_tokens_per_s"),
+                    "mfu": done.get("mfu"),
+                    "peak_memory_mb": done.get("peak_memory_mb"),
+                    "precision": done.get("precision"),
+                    "resumed": done.get("resumed"),
+                }
             )
+    return rows
+
+
+def main() -> None:
+    args, passthrough = build_parser().parse_known_args()
+    gpu = args.gpu
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    archs = [a.strip() for a in args.archs.split(",") if a.strip()]
+    for arch in archs:
+        if arch not in ("ar", "diffusion"):
+            raise SystemExit(f"unknown arch: {arch}")
+    out_root = Path(args.out)
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    if gpu >= 0 and not os.environ.get("CUDA_VISIBLE_DEVICES"):
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu)
+
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+    failed = False
+    for seed in seeds:
+        order = archs if seed % 2 == 0 else list(reversed(archs))
+        for arch in order:
+            run_dir = out_root / arch / f"seed{seed}"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            if args.skip_done and (run_dir / "done.json").exists():
+                print(f"[launch] skip {arch} seed {seed}: done.json exists", flush=True)
+                continue
+            steps = args.steps
+            if arch == "ar" and args.ar_steps is not None:
+                steps = args.ar_steps
+            if arch == "diffusion" and args.diff_steps is not None:
+                steps = args.diff_steps
+
+            cmd = [
+                sys.executable,
+                str(HERE / "train.py"),
+                *passthrough,
+                "--preset",
+                args.preset,
+                "--arch",
+                arch,
+                "--seed",
+                str(seed),
+                "--out",
+                str(out_root),
+                "--gpu",
+                "0" if gpu >= 0 else "-1",
+            ]
+            if steps is not None:
+                cmd += ["--steps", str(steps)]
+            log_path = run_dir / "worker.log"
+            print(f"[launch] seed {seed}: {arch}", flush=True)
+            t0 = time.perf_counter()
+            code = run_one(cmd, log_path, env)
+            dt = time.perf_counter() - t0
+            if code != 0:
+                failed = True
+                print(
+                    f"[launch] {arch} seed {seed} failed with code {code}; "
+                    f"see {log_path}",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"[launch] {arch} seed {seed} finished in {dt:.1f}s", flush=True
+                )
+
+    rows = summary_rows(out_root, archs, seeds)
+    if rows:
+        print("\narch       seed  step  val     test    step_ms  tok/s    MFU    params")
+        for r in rows:
+            mfu = f"{100 * r['mfu']:.1f}%" if r.get("mfu") is not None else "n/a"
+            val = f"{r['val_acc']:.4f}" if r.get("val_acc") is not None else "-"
+            test = f"{r['test_acc']:.4f}" if r.get("test_acc") is not None else "-"
+            print(
+                f"{r['arch']:<10} {r['seed']:>4}  {r['step']:>4}  "
+                f"{val:<7} {test:<7} {r.get('step_ms') or 0:>7.1f}  "
+                f"{r.get('processed_tokens_per_s') or 0:>7.0f}  {mfu:<6} "
+                f"{r.get('n_params') or 0:,}"
+            )
+        csv_path = out_root / "summary.csv"
+        with csv_path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"\nwrote {csv_path}", flush=True)
 
     if failed:
         sys.exit(1)

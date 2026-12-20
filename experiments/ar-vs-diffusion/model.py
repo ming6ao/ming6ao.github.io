@@ -1,130 +1,138 @@
-"""One transformer for both objectives.
+"""The shared character transformer, adapted from tiny-diffusion.
 
-The architecture does not change between the two models.
-Only the attention mask changes:
-    autoregressive  -> causal attention
-    diffusion       -> bidirectional attention
+The architecture follows nathanrs/tiny-diffusion v2.0.0:
+RoPE, QK RMSNorm, functional RMSNorm, a ReLU-squared MLP, and untied
+input/output embeddings. The autoregressive and diffusion models differ only
+in the attention mask and in how the loss is applied.
 
-Both models use the same parameter count, the same initialization, and the
-same optimizer settings.
+Upstream source: https://github.com/nathanrs/tiny-diffusion
+Pinned commit: 667853bc829192637ef932692f32aa82b6f09b5a (MIT license).
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import asdict, dataclass
 
 import torch
-import torch.nn.functional as F
-from torch import nn
-
-from tasks import VOCAB_SIZE
+import torch.nn as nn
+from torch.nn import functional as F
 
 
 @dataclass
 class ModelConfig:
-    vocab_size: int = VOCAB_SIZE
-    max_seq_len: int = 64
-    n_layers: int = 6
-    n_heads: int = 10
-    d_model: int = 640
-    d_ff: int | None = None
+    vocab_size: int
+    block_size: int = 256
+    n_embd: int = 384
+    n_head: int = 6
+    n_layer: int = 6
     dropout: float = 0.0
-    tie_weights: bool = True
 
     def __post_init__(self) -> None:
-        if self.d_ff is None:
-            self.d_ff = 4 * self.d_model
-        if self.d_model % self.n_heads != 0:
-            raise ValueError("d_model must divide by n_heads")
+        if self.n_embd % self.n_head != 0:
+            raise ValueError("n_embd must be divisible by n_head")
+        self.head_dim = self.n_embd // self.n_head
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-class RMSNorm(nn.Module):
-    def __init__(self, dim: int, eps: float = 1e-6) -> None:
+def norm(x: torch.Tensor) -> torch.Tensor:
+    """Functional RMSNorm without learnable parameters, as in upstream."""
+    return F.rms_norm(x, (x.size(-1),))
+
+
+def apply_rotary_emb(
+    x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor
+) -> torch.Tensor:
+    assert x.ndim == 4
+    d = x.shape[3] // 2
+    x1, x2 = x[..., :d], x[..., d:]
+    y1 = x1 * cos + x2 * sin
+    y2 = x1 * (-sin) + x2 * cos
+    return torch.cat([y1, y2], 3).to(x.dtype)
+
+
+class MultiHeadAttention(nn.Module):
+    def __init__(self, cfg: ModelConfig, causal: bool) -> None:
         super().__init__()
-        self.eps = eps
-        self.weight = nn.Parameter(torch.ones(dim))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        norm = torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
-        return x * norm * self.weight
-
-
-class Attention(nn.Module):
-    def __init__(self, cfg: ModelConfig) -> None:
-        super().__init__()
-        self.n_heads = cfg.n_heads
-        self.head_dim = cfg.d_model // cfg.n_heads
+        self.n_head = cfg.n_head
+        self.head_dim = cfg.head_dim
         self.dropout = cfg.dropout
-        self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
-        self.proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+        self.causal = causal
+        self.c_q = nn.Linear(cfg.n_embd, cfg.n_embd, bias=False)
+        self.c_k = nn.Linear(cfg.n_embd, cfg.n_embd, bias=False)
+        self.c_v = nn.Linear(cfg.n_embd, cfg.n_embd, bias=False)
+        self.c_proj = nn.Linear(cfg.n_embd, cfg.n_embd, bias=False)
 
-    def forward(self, x: torch.Tensor, causal: bool) -> torch.Tensor:
-        b, t, c = x.shape
-        qkv = self.qkv(x).view(b, t, 3, self.n_heads, self.head_dim)
-        q, k, v = qkv.permute(2, 0, 3, 1, 4)
+    def forward(self, x: torch.Tensor, cos_sin: tuple[torch.Tensor, torch.Tensor]):
+        b, t, _ = x.size()
+        q = self.c_q(x).view(b, t, self.n_head, self.head_dim)
+        k = self.c_k(x).view(b, t, self.n_head, self.head_dim)
+        v = self.c_v(x).view(b, t, self.n_head, self.head_dim)
+
+        cos, sin = cos_sin
+        q, k = apply_rotary_emb(q, cos, sin), apply_rotary_emb(k, cos, sin)
+        q, k = norm(q), norm(k)
+        q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
+
         y = F.scaled_dot_product_attention(
             q,
             k,
             v,
-            is_causal=causal,
+            is_causal=self.causal,
             dropout_p=self.dropout if self.training else 0.0,
         )
-        y = y.transpose(1, 2).reshape(b, t, c)
-        return self.proj(y)
+        y = y.transpose(1, 2).contiguous().view(b, t, -1)
+        return self.c_proj(y)
 
 
 class MLP(nn.Module):
     def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
-        self.fc1 = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
-        self.fc2 = nn.Linear(cfg.d_ff, cfg.d_model, bias=False)
+        self.c_fc = nn.Linear(cfg.n_embd, 4 * cfg.n_embd, bias=False)
+        self.c_proj = nn.Linear(4 * cfg.n_embd, cfg.n_embd, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.fc2(F.gelu(self.fc1(x), approximate="tanh"))
+        return self.c_proj(F.relu(self.c_fc(x)).square())
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: ModelConfig) -> None:
+    def __init__(self, cfg: ModelConfig, causal: bool) -> None:
         super().__init__()
-        self.norm1 = RMSNorm(cfg.d_model)
-        self.attn = Attention(cfg)
-        self.norm2 = RMSNorm(cfg.d_model)
+        self.attn = MultiHeadAttention(cfg, causal)
         self.mlp = MLP(cfg)
 
-    def forward(self, x: torch.Tensor, causal: bool) -> torch.Tensor:
-        x = x + self.attn(self.norm1(x), causal)
-        x = x + self.mlp(self.norm2(x))
+    def forward(self, x: torch.Tensor, cos_sin) -> torch.Tensor:
+        x = x + self.attn(norm(x), cos_sin)
+        x = x + self.mlp(norm(x))
         return x
 
 
-class Transformer(nn.Module):
-    """A decoder-only transformer. Set `causal` to select the objective family."""
+class Model(nn.Module):
+    """The tiny-diffusion backbone with one switch: causal or bidirectional."""
 
-    def __init__(self, cfg: ModelConfig, causal: bool) -> None:
+    def __init__(self, cfg: ModelConfig, arch: str) -> None:
         super().__init__()
-        if cfg.max_seq_len is None:
-            raise ValueError("max_seq_len is required")
+        if arch not in ("ar", "diffusion"):
+            raise ValueError(f"unknown arch: {arch}")
         self.cfg = cfg
-        self.causal = causal
-        self.tok_emb = nn.Embedding(cfg.vocab_size, cfg.d_model)
-        self.pos_emb = nn.Embedding(cfg.max_seq_len, cfg.d_model)
-        self.blocks = nn.ModuleList([Block(cfg) for _ in range(cfg.n_layers)])
-        self.norm_f = RMSNorm(cfg.d_model)
-        self.lm_head = nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
-        if cfg.tie_weights:
-            self.lm_head.weight = self.tok_emb.weight
-        self.apply(self._init_weights)
-        # Scale the residual output so the variance stays stable with depth.
-        for block in self.blocks:
-            with torch.no_grad():
-                block.attn.proj.weight.mul_(1.0 / math.sqrt(2 * cfg.n_layers))
-                block.mlp.fc2.weight.mul_(1.0 / math.sqrt(2 * cfg.n_layers))
+        self.arch = arch
+        self.causal = arch == "ar"
+        self.mask_token_id = cfg.vocab_size - 1
 
-    def _init_weights(self, module: nn.Module) -> None:
+        self.token_emb = nn.Embedding(cfg.vocab_size, cfg.n_embd)
+        self.rotary_seq_len = cfg.block_size * 2
+        cos, sin = self._precompute_rotary_embeddings(self.rotary_seq_len)
+        self.register_buffer("cos", cos, persistent=False)
+        self.register_buffer("sin", sin, persistent=False)
+        self.blocks = nn.ModuleList(
+            [Block(cfg, self.causal) for _ in range(cfg.n_layer)]
+        )
+        self.lm_head = nn.Linear(cfg.n_embd, cfg.vocab_size, bias=False)
+        self.apply(self._init_weights)
+
+    @staticmethod
+    def _init_weights(module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
             if module.bias is not None:
@@ -132,32 +140,84 @@ class Transformer(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, idx: torch.Tensor) -> torch.Tensor:
-        b, t = idx.shape
-        if t > self.cfg.max_seq_len:
-            raise ValueError(f"sequence length {t} exceeds {self.cfg.max_seq_len}")
-        pos = torch.arange(t, device=idx.device)
-        x = self.tok_emb(idx) + self.pos_emb(pos)[None, :, :]
+    def _precompute_rotary_embeddings(self, seq_len: int, base: float = 10000.0):
+        device = self.token_emb.weight.device
+        head_dim = self.cfg.head_dim
+        channel_range = torch.arange(0, head_dim, 2, dtype=torch.float32, device=device)
+        inv_freq = 1.0 / (base ** (channel_range / head_dim))
+        t = torch.arange(seq_len, dtype=torch.float32, device=device)
+        freqs = torch.outer(t, inv_freq)
+        cos, sin = freqs.cos(), freqs.sin()
+        return cos[None, :, None, :], sin[None, :, None, :]
+
+    def forward(
+        self,
+        idx: torch.Tensor,
+        targets: torch.Tensor | None = None,
+        mask: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        b, t = idx.size()
+        if t > self.cfg.block_size:
+            raise ValueError(f"sequence length {t} exceeds block_size {self.cfg.block_size}")
+        x = norm(self.token_emb(idx))
+        cos_sin = (self.cos[:, :t], self.sin[:, :t])
         for block in self.blocks:
-            x = block(x, self.causal)
-        return self.lm_head(self.norm_f(x))
+            x = block(x, cos_sin)
+        x = norm(x)
+        logits = self.lm_head(x)  # (B, T, V); computed at every position
+
+        if targets is None:
+            return logits, None
+
+        if self.arch == "ar":
+            # Upstream gpt.py has no mask token. The shared vocabulary adds one
+            # reserved row, so block it from the softmax to keep AR identical
+            # to the 65-character model.
+            logits = block_mask_token(logits, self.mask_token_id)
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.shape[-1]), targets.reshape(-1)
+            )
+        else:
+            if mask is None:
+                raise ValueError("diffusion loss requires a mask")
+            logits_flat = logits.reshape(-1, logits.shape[-1])
+            targets_flat = targets.reshape(-1)
+            mask_flat = mask.reshape(-1)
+            per_token = F.cross_entropy(
+                logits_flat, targets_flat, reduction="none"
+            )
+            # Upstream loss: mean CE over all masked tokens in the batch.
+            loss = (per_token * mask_flat).sum() / mask_flat.sum().clamp(min=1)
+        return logits, loss
+
+
+def block_mask_token(logits: torch.Tensor, mask_token_id: int) -> torch.Tensor:
+    """Prevent a model from predicting the reserved mask symbol."""
+    return logits.index_fill(-1, torch.tensor([mask_token_id], device=logits.device), float("-inf"))
 
 
 def count_parameters(model: nn.Module) -> int:
-    """Count the unique trainable parameters. Tied weights count once."""
-    seen: set[int] = set()
-    total = 0
-    for p in model.parameters():
-        if p.requires_grad and id(p) not in seen:
-            seen.add(id(p))
-            total += p.numel()
-    return total
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-def build_model(cfg: ModelConfig, arch: str) -> Transformer:
-    """Build the model for one architecture name."""
-    if arch == "ar":
-        return Transformer(cfg, causal=True)
-    if arch == "diffusion":
-        return Transformer(cfg, causal=False)
-    raise ValueError(f"unknown arch: {arch}")
+def build_model(cfg: ModelConfig, arch: str, seed: int | None = None) -> Model:
+    """Build one arm. With a seed, both arms start from identical weights."""
+    if seed is not None:
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+    return Model(cfg, arch)
+
+
+def shared_state_equal(
+    cfg: ModelConfig, seed: int = 0, atol: float = 0.0
+) -> bool:
+    """Test helper: AR and diffusion have identical initialized weights."""
+    ar = build_model(cfg, "ar", seed=seed)
+    diff = build_model(cfg, "diffusion", seed=seed)
+    for (name, a), (_, b) in zip(ar.state_dict().items(), diff.state_dict().items()):
+        if name.startswith("cos") or name.startswith("sin"):
+            continue
+        if not torch.equal(a, b):
+            return False
+    return count_parameters(ar) == count_parameters(diff)
