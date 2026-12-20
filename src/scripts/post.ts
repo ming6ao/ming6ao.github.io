@@ -3,6 +3,7 @@ import { initBackToTop } from "./backToTop";
 import { attachCopyButtons } from "./copyCode";
 import { initLightbox } from "./lightbox";
 import { initScrollProgress } from "./progressBar";
+import { initTooltips } from "./tooltips";
 
 let initializedArticle: HTMLElement | null = null;
 
@@ -14,6 +15,7 @@ function setupPostPage(): void {
 
   initScrollProgress();
   addHeadingLinks(article);
+  initTooltips(article);
   attachCopyButtons(document);
   initLightbox();
   initBackToTop();

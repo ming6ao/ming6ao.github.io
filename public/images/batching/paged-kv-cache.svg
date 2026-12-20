@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" role="img" aria-labelledby="title desc">
+  <title id="title">Contiguous KV-cache reservation versus paged KV cache</title>
+  <desc id="desc">Left: two requests reserve eight contiguous KV-cache blocks each up front. Request A uses three blocks and leaves five reserved but unused; Request B uses four blocks and leaves four unused, so nine of sixteen blocks sit idle. Right: block tables map Request A's three logical blocks to physical pages P0 through P2 and Request B's four logical blocks to P3 through P6. The remaining nine pages stay free and can be allocated on demand.</desc>
+  <defs>
+    <pattern id="hatchAmber" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#fffbeb"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#f59e0b" stroke-width="2"/>
+    </pattern>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #334155; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .panel-title { font-size: 16px; font-weight: 700; }
+      .meta { font-size: 12.5px; fill: #64748b; }
+      .small { font-size: 13.5px; fill: #475569; }
+      .row-label { font-size: 14px; font-weight: 700; fill: #334155; }
+      .cell { font-size: 12.5px; font-weight: 700; }
+      .legend { font-size: 13px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="618" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="32" y="36" class="caps">ONE KV CACHE, TWO REQUESTS</text>
+  <text x="32" y="62" class="subtitle">Paging allocates fixed-size cache blocks on demand instead of reserving each request&apos;s worst-case length.</text>
+
+  <!-- Left: contiguous reservation -->
+  <rect x="28" y="90" width="440" height="472" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="44" y="120" class="panel-title" fill="#b45309">contiguous reservation</text>
+  <text x="452" y="120" class="meta" text-anchor="end">16 blocks total</text>
+  <text x="44" y="142" class="small">Each request reserves its maximum length up front.</text>
+
+  <text x="44" y="181" class="row-label">Request A · max length 8 blocks</text>
+  <rect x="44" y="194" width="44" height="42" rx="6" fill="#2563eb"/>
+  <rect x="92" y="194" width="44" height="42" rx="6" fill="#2563eb"/>
+  <rect x="140" y="194" width="44" height="42" rx="6" fill="#2563eb"/>
+  <rect x="188" y="194" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="236" y="194" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="284" y="194" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="332" y="194" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="380" y="194" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <text x="44" y="256" fill="#1d4ed8" font-size="12.5" font-weight="700">3 blocks used</text>
+  <text x="424" y="256" fill="#b45309" font-size="12.5" font-weight="700" text-anchor="end">5 reserved, unused</text>
+
+  <text x="44" y="310" class="row-label">Request B · max length 8 blocks</text>
+  <rect x="44" y="322" width="44" height="42" rx="6" fill="#0f766e"/>
+  <rect x="92" y="322" width="44" height="42" rx="6" fill="#0f766e"/>
+  <rect x="140" y="322" width="44" height="42" rx="6" fill="#0f766e"/>
+  <rect x="188" y="322" width="44" height="42" rx="6" fill="#0f766e"/>
+  <rect x="236" y="322" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="284" y="322" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="332" y="322" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <rect x="380" y="322" width="44" height="42" rx="6" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.9"/>
+  <text x="44" y="384" fill="#0f766e" font-size="12.5" font-weight="700">4 blocks used</text>
+  <text x="424" y="384" fill="#b45309" font-size="12.5" font-weight="700" text-anchor="end">4 reserved, unused</text>
+
+  <line x1="44" y1="412" x2="452" y2="412" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="44" y="442" fill="#334155" font-size="14.5" font-weight="700">7 blocks hold tokens · 9 blocks sit idle</text>
+  <text x="44" y="470" class="small">Because each request reserves its worst-case range up front,</text>
+  <text x="44" y="493" class="small">the scheduler can turn away new work even while plenty of</text>
+  <text x="44" y="516" class="small">cache would be free in practice.</text>
+  <text x="44" y="544" class="meta">contiguous + worst-case = over-reservation and fragmentation</text>
+
+  <!-- Right: paged KV cache -->
+  <rect x="492" y="90" width="440" height="472" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="508" y="120" class="panel-title" fill="#1d4ed8">paged KV cache</text>
+  <text x="916" y="120" class="meta" text-anchor="end">16 fixed-size pages</text>
+  <text x="508" y="142" class="small">Block tables map logical blocks to physical pages.</text>
+
+  <text x="508" y="179" fill="#1d4ed8" font-size="13.5" font-weight="700">Request A block table</text>
+  <rect x="508" y="189" width="70" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="543" y="209" class="cell" fill="#1e40af" text-anchor="middle">L0 → P0</text>
+  <rect x="586" y="189" width="70" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="621" y="209" class="cell" fill="#1e40af" text-anchor="middle">L1 → P1</text>
+  <rect x="664" y="189" width="70" height="30" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="699" y="209" class="cell" fill="#1e40af" text-anchor="middle">L2 → P2</text>
+
+  <text x="508" y="253" fill="#0f766e" font-size="13.5" font-weight="700">Request B block table</text>
+  <rect x="508" y="263" width="66" height="30" rx="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="541" y="283" class="cell" fill="#115e59" text-anchor="middle">L0 → P3</text>
+  <rect x="582" y="263" width="66" height="30" rx="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="615" y="283" class="cell" fill="#115e59" text-anchor="middle">L1 → P4</text>
+  <rect x="656" y="263" width="66" height="30" rx="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="689" y="283" class="cell" fill="#115e59" text-anchor="middle">L2 → P5</text>
+  <rect x="730" y="263" width="66" height="30" rx="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="763" y="283" class="cell" fill="#115e59" text-anchor="middle">L3 → P6</text>
+
+  <text x="508" y="327" class="row-label">Physical KV cache pages</text>
+  <text x="916" y="327" class="meta" text-anchor="end">blue = A · teal = B · grey = free</text>
+
+  <!-- Row 1: P0-P3 -->
+  <rect x="508" y="340" width="92" height="38" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="554" y="364" class="cell" fill="#1e40af" text-anchor="middle">P0</text>
+  <rect x="608" y="340" width="92" height="38" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="654" y="364" class="cell" fill="#1e40af" text-anchor="middle">P1</text>
+  <rect x="708" y="340" width="92" height="38" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="754" y="364" class="cell" fill="#1e40af" text-anchor="middle">P2</text>
+  <rect x="808" y="340" width="92" height="38" rx="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="854" y="364" class="cell" fill="#115e59" text-anchor="middle">P3</text>
+  <!-- Row 2: P4-P7 -->
+  <rect x="508" y="388" width="92" height="38" rx="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="554" y="412" class="cell" fill="#115e59" text-anchor="middle">P4</text>
+  <rect x="608" y="388" width="92" height="38" rx="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="654" y="412" class="cell" fill="#115e59" text-anchor="middle">P5</text>
+  <rect x="708" y="388" width="92" height="38" rx="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="754" y="412" class="cell" fill="#115e59" text-anchor="middle">P6</text>
+  <rect x="808" y="388" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="854" y="412" class="cell" fill="#64748b" text-anchor="middle">P7</text>
+  <!-- Row 3: P8-P11 -->
+  <rect x="508" y="436" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="554" y="460" class="cell" fill="#64748b" text-anchor="middle">P8</text>
+  <rect x="608" y="436" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="654" y="460" class="cell" fill="#64748b" text-anchor="middle">P9</text>
+  <rect x="708" y="436" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="754" y="460" class="cell" fill="#64748b" text-anchor="middle">P10</text>
+  <rect x="808" y="436" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="854" y="460" class="cell" fill="#64748b" text-anchor="middle">P11</text>
+  <!-- Row 4: P12-P15 -->
+  <rect x="508" y="484" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="554" y="508" class="cell" fill="#64748b" text-anchor="middle">P12</text>
+  <rect x="608" y="484" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="654" y="508" class="cell" fill="#64748b" text-anchor="middle">P13</text>
+  <rect x="708" y="484" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="754" y="508" class="cell" fill="#64748b" text-anchor="middle">P14</text>
+  <rect x="808" y="484" width="92" height="38" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="854" y="508" class="cell" fill="#64748b" text-anchor="middle">P15</text>
+
+  <text x="508" y="544" class="small">Pages can live anywhere in memory; the block table supplies the order.</text>
+
+  <rect x="76" y="582" width="18" height="12" rx="3" fill="#2563eb"/>
+  <text x="102" y="593" class="legend">Request A block</text>
+  <rect x="292" y="582" width="18" height="12" rx="3" fill="#0f766e"/>
+  <text x="318" y="593" class="legend">Request B block</text>
+  <rect x="506" y="582" width="18" height="12" rx="3" fill="url(#hatchAmber)" stroke="#f59e0b" stroke-width="0.8"/>
+  <text x="532" y="593" class="legend">reserved, unused</text>
+  <rect x="738" y="582" width="18" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="764" y="593" class="legend">free page</text>
+</svg>

@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" role="img" aria-labelledby="title desc">
+  <title id="title">Unchunked prefill versus chunked prefill timelines</title>
+  <desc id="desc">Top: four decode steps run normally, then one long prompt prefill occupies the GPU for four step-times and blocks decode tokens for two active requests, after which decode resumes. Bottom: the same long prompt is split into four prefill chunks scheduled in steps four through seven alongside decode tokens under a per-step token budget, so the other requests keep emitting tokens every step.</desc>
+  <defs>
+    <pattern id="hatchRed" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#fef2f2"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f87171" stroke-width="1.6"/>
+    </pattern>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #334155; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .panel-title { font-size: 16px; font-weight: 700; }
+      .meta { font-size: 12.5px; fill: #64748b; }
+      .lane { font-size: 12.5px; font-weight: 700; fill: #64748b; }
+      .step { font-size: 11.5px; fill: #94a3b8; }
+      .bar { font-size: 11.5px; font-weight: 700; }
+      .tick { font-size: 12px; fill: #64748b; }
+      .legend { font-size: 13px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="638" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="32" y="36" class="caps">CHUNKED PREFILL</text>
+  <text x="32" y="62" class="subtitle">A long prompt no longer stalls every active decode request behind one huge step.</text>
+
+  <!-- Top panel: unchunked -->
+  <rect x="28" y="88" width="904" height="222" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="44" y="118" class="panel-title" fill="#b45309">unchunked prefill · decode pauses for the whole prompt</text>
+  <text x="916" y="118" class="meta" text-anchor="end">GPU step timeline</text>
+  <text x="136" y="170" class="lane" text-anchor="end">prefill P</text>
+  <text x="136" y="222" class="lane" text-anchor="end">decode D1, D2</text>
+
+  <!-- step grid -->
+  <g stroke="#eef2f7" stroke-width="1">
+    <line x1="170" y1="140" x2="170" y2="270"/>
+    <line x1="245" y1="140" x2="245" y2="270"/>
+    <line x1="320" y1="140" x2="320" y2="270"/>
+    <line x1="395" y1="140" x2="395" y2="270"/>
+    <line x1="470" y1="140" x2="470" y2="270"/>
+    <line x1="545" y1="140" x2="545" y2="270"/>
+    <line x1="620" y1="140" x2="620" y2="270"/>
+    <line x1="695" y1="140" x2="695" y2="270"/>
+    <line x1="770" y1="140" x2="770" y2="270"/>
+    <line x1="845" y1="140" x2="845" y2="270"/>
+    <line x1="920" y1="140" x2="920" y2="270"/>
+  </g>
+  <text x="207.5" y="290" class="tick" text-anchor="middle">1</text>
+  <text x="282.5" y="290" class="tick" text-anchor="middle">2</text>
+  <text x="357.5" y="290" class="tick" text-anchor="middle">3</text>
+  <text x="432.5" y="290" class="tick" text-anchor="middle">4</text>
+  <text x="507.5" y="290" class="tick" text-anchor="middle">5</text>
+  <text x="582.5" y="290" class="tick" text-anchor="middle">6</text>
+  <text x="657.5" y="290" class="tick" text-anchor="middle">7</text>
+  <text x="732.5" y="290" class="tick" text-anchor="middle">8</text>
+  <text x="807.5" y="290" class="tick" text-anchor="middle">9</text>
+  <text x="882.5" y="290" class="tick" text-anchor="middle">10</text>
+
+  <!-- prefill lane -->
+  <rect x="395" y="148" width="300" height="40" rx="7" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="545" y="166" class="bar" fill="#92400e" text-anchor="middle">long prompt prefill P</text>
+  <text x="545" y="181" font-size="11" fill="#b45309" text-anchor="middle">one large step · four step-times</text>
+
+  <!-- decode lane: steps 1-3 -->
+  <g>
+    <rect x="176" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="206" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="251" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="281" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="326" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="356" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+  </g>
+  <!-- decode lane: blocked steps 4-7 -->
+  <rect x="395" y="202" width="300" height="26" rx="5" fill="url(#hatchRed)" stroke="#fca5a5" stroke-width="1"/>
+  <text x="545" y="219" class="bar" fill="#b91c1c" text-anchor="middle">decode blocked · no new tokens</text>
+  <!-- decode lane: steps 8-10 -->
+  <g>
+    <rect x="701" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="731" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="776" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="806" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="851" y="202" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="881" y="219" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+  </g>
+
+  <!-- Bottom panel: chunked -->
+  <rect x="28" y="332" width="904" height="236" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="44" y="362" class="panel-title" fill="#1d4ed8">chunked prefill · chunks share each step with decode</text>
+  <text x="916" y="362" class="meta" text-anchor="end">same token budget per step</text>
+  <text x="136" y="412" class="lane" text-anchor="end">prefill P</text>
+  <text x="136" y="464" class="lane" text-anchor="end">decode D1, D2</text>
+
+  <!-- step grid -->
+  <g stroke="#eef2f7" stroke-width="1">
+    <line x1="170" y1="384" x2="170" y2="514"/>
+    <line x1="245" y1="384" x2="245" y2="514"/>
+    <line x1="320" y1="384" x2="320" y2="514"/>
+    <line x1="395" y1="384" x2="395" y2="514"/>
+    <line x1="470" y1="384" x2="470" y2="514"/>
+    <line x1="545" y1="384" x2="545" y2="514"/>
+    <line x1="620" y1="384" x2="620" y2="514"/>
+    <line x1="695" y1="384" x2="695" y2="514"/>
+    <line x1="770" y1="384" x2="770" y2="514"/>
+    <line x1="845" y1="384" x2="845" y2="514"/>
+    <line x1="920" y1="384" x2="920" y2="514"/>
+  </g>
+  <text x="207.5" y="534" class="tick" text-anchor="middle">1</text>
+  <text x="282.5" y="534" class="tick" text-anchor="middle">2</text>
+  <text x="357.5" y="534" class="tick" text-anchor="middle">3</text>
+  <text x="432.5" y="534" class="tick" text-anchor="middle">4</text>
+  <text x="507.5" y="534" class="tick" text-anchor="middle">5</text>
+  <text x="582.5" y="534" class="tick" text-anchor="middle">6</text>
+  <text x="657.5" y="534" class="tick" text-anchor="middle">7</text>
+  <text x="732.5" y="534" class="tick" text-anchor="middle">8</text>
+  <text x="807.5" y="534" class="tick" text-anchor="middle">9</text>
+  <text x="882.5" y="534" class="tick" text-anchor="middle">10</text>
+
+  <!-- highlighted step budget boxes for steps 4-7 -->
+  <g>
+    <rect x="399" y="390" width="62" height="112" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2"/>
+    <rect x="474" y="390" width="62" height="112" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2"/>
+    <rect x="549" y="390" width="62" height="112" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2"/>
+    <rect x="624" y="390" width="62" height="112" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2"/>
+  </g>
+  <!-- prefill chunks -->
+  <rect x="404" y="398" width="52" height="26" rx="5" fill="#fde68a" stroke="#f59e0b" stroke-width="1"/>
+  <text x="430" y="415" class="bar" fill="#92400e" text-anchor="middle">P1</text>
+  <rect x="479" y="398" width="52" height="26" rx="5" fill="#fde68a" stroke="#f59e0b" stroke-width="1"/>
+  <text x="505" y="415" class="bar" fill="#92400e" text-anchor="middle">P2</text>
+  <rect x="554" y="398" width="52" height="26" rx="5" fill="#fde68a" stroke="#f59e0b" stroke-width="1"/>
+  <text x="580" y="415" class="bar" fill="#92400e" text-anchor="middle">P3</text>
+  <rect x="629" y="398" width="52" height="26" rx="5" fill="#fde68a" stroke="#f59e0b" stroke-width="1"/>
+  <text x="655" y="415" class="bar" fill="#92400e" text-anchor="middle">P4</text>
+
+  <!-- decode every step -->
+  <g>
+    <rect x="176" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="206" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="251" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="281" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="326" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="356" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="404" y="444" width="52" height="26" rx="5" fill="#2563eb"/>
+    <text x="430" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1·D2</text>
+    <rect x="479" y="444" width="52" height="26" rx="5" fill="#2563eb"/>
+    <text x="505" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1·D2</text>
+    <rect x="554" y="444" width="52" height="26" rx="5" fill="#2563eb"/>
+    <text x="580" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1·D2</text>
+    <rect x="629" y="444" width="52" height="26" rx="5" fill="#2563eb"/>
+    <text x="655" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1·D2</text>
+    <rect x="701" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="731" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="776" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="806" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+    <rect x="851" y="444" width="60" height="26" rx="5" fill="#2563eb"/>
+    <text x="881" y="461" class="bar" fill="#ffffff" text-anchor="middle">D1 · D2</text>
+  </g>
+  <text x="44" y="552" fill="#475569" font-size="13.5">Chunks share steps 4–7 with decode work. Decode keeps producing tokens while the long prompt is prefilled over four steps.</text>
+
+  <rect x="110" y="596" width="18" height="12" rx="3" fill="#2563eb"/>
+  <text x="136" y="607" class="legend">decode tokens</text>
+  <rect x="338" y="596" width="18" height="12" rx="3" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.8"/>
+  <text x="364" y="607" class="legend">prefill work</text>
+  <rect x="566" y="596" width="18" height="12" rx="3" fill="url(#hatchRed)" stroke="#fca5a5" stroke-width="0.8"/>
+  <text x="592" y="607" class="legend">decode blocked</text>
+</svg>

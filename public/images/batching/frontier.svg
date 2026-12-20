@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="title desc">
   <title id="title">Throughput-latency frontier for continuous batching on one T4</title>
-  <desc id="desc">Measured on one Tesla T4 with Qwen3-0.6B in fp16, log-log plot of useful output tokens per second against median end-to-end latency in seconds. Hugging Face padded static batching connects three points: concurrency 4 at 15.68 seconds and 49 tokens per second, concurrency 16 at 21.04 seconds and 151 tokens per second, and concurrency 32 at 32.00 seconds and 204 tokens per second. SGLang with one running request stays at 127 tokens per second, from 1.52 seconds at concurrency 1 to 24.44 seconds at concurrency 16. SGLang continuous batching starts at the same concurrency 1 point, then reaches 380 tokens per second at 1.93 seconds with concurrency 4, 795 at 3.24 seconds with concurrency 16, and 834 at 4.08 seconds with concurrency 32.</desc>
+  <desc id="desc">Measured on one Tesla T4 with Qwen3-0.6B in fp16, log-log plot of useful output tokens per second against median end-to-end latency in seconds, with horizontal whiskers extending from each median point to its p99 end-to-end latency. SGLang with one running request stays at 127 tokens per second, from 1.52 seconds at concurrency 1 to 24.44 seconds (p99 29.91) at concurrency 16. SGLang continuous batching starts at the same concurrency 1 point, then reaches 380 tokens per second at 1.93 seconds (p99 5.21) with concurrency 4, 795 at 3.24 seconds (p99 7.56) with concurrency 16, and 834 at 4.08 seconds (p99 7.80) with concurrency 32. Markers are filled when all requests are inside the goodput threshold; the one-running-request point at concurrency 16 is hollow because only 3 percent of requests are in budget.</desc>
   <defs>
     <style>
       text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
       .caps { font-size: 14px; font-weight: 700; letter-spacing: 1.8px; fill: #475569; }
-      .subtitle { font-size: 16px; fill: #64748b; }
+      .subtitle { font-size: 15px; fill: #64748b; }
       .axis-label { font-size: 15px; font-weight: 600; fill: #475569; }
       .tick { font-size: 13px; fill: #64748b; }
       .legend { font-size: 13px; fill: #334155; }
@@ -17,7 +17,7 @@
 
   <rect x="1" y="1" width="958" height="598" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
   <text x="32" y="36" class="caps">MEASURED ON ONE T4 · QWEN3-0.6B IN FP16</text>
-  <text x="32" y="62" class="subtitle">Useful output throughput versus median end-to-end latency; lines connect each concurrency sweep.</text>
+  <text x="32" y="62" class="subtitle">Useful output throughput versus latency (log scales); whiskers extend from median to p99 end-to-end latency.</text>
 
   <g id="grid">
     <line class="grid" x1="95" y1="95" x2="95" y2="490"/>
@@ -55,17 +55,30 @@
     <text x="27" y="292" text-anchor="middle" class="axis-label" transform="rotate(-90 27 292)">Useful output throughput (tokens/s)</text>
   </g>
 
+  <!-- p99 whiskers: horizontal range from median to p99 end-to-end latency -->
+  <g fill="none" stroke-linecap="round" stroke-width="1.8" opacity="0.55">
+    <line stroke="#7f8c8d" x1="181.2" y1="348.2" x2="382.8" y2="348.2"/>
+    <line stroke="#7f8c8d" x1="382.8" y1="343.7" x2="382.8" y2="352.7"/>
+    <line stroke="#7f8c8d" x1="752.7" y1="348.2" x2="794.3" y2="348.2"/>
+    <line stroke="#7f8c8d" x1="794.3" y1="343.7" x2="794.3" y2="352.7"/>
+
+    <line stroke="#2e86c1" x1="181.2" y1="348.2" x2="382.8" y2="348.2"/>
+    <line stroke="#2e86c1" x1="382.8" y1="343.7" x2="382.8" y2="352.7"/>
+    <line stroke="#2e86c1" x1="230.3" y1="213.7" x2="434.6" y2="213.7"/>
+    <line stroke="#2e86c1" x1="434.6" y1="209.2" x2="434.6" y2="218.2"/>
+    <line stroke="#2e86c1" x1="336.9" y1="123.2" x2="511.3" y2="123.2"/>
+    <line stroke="#2e86c1" x1="511.3" y1="118.7" x2="511.3" y2="127.7"/>
+    <line stroke="#2e86c1" x1="384.3" y1="117.3" x2="517.7" y2="117.3"/>
+    <line stroke="#2e86c1" x1="517.7" y1="112.8" x2="517.7" y2="121.8"/>
+  </g>
+
   <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5">
-    <polyline stroke="#e67e22" points="661.4,465.1 721.9,327.0 808.2,290.1"/>
     <line stroke="#7f8c8d" x1="181.2" y1="348.2" x2="752.7" y2="348.2"/>
     <polyline stroke="#2e86c1" points="181.2,348.2 230.3,213.7 336.9,123.2 384.3,117.3"/>
   </g>
 
   <g stroke="#f8fafc" stroke-width="1.5">
-    <circle cx="661.4" cy="465.1" r="5.5" fill="#e67e22"/>
-    <circle cx="721.9" cy="327.0" r="5.5" fill="#e67e22"/>
-    <circle cx="808.2" cy="290.1" r="5.5" fill="#e67e22"/>
-    <circle cx="752.7" cy="348.2" r="5.5" fill="#7f8c8d"/>
+    <circle cx="752.7" cy="348.2" r="5.5" fill="#ffffff" stroke="#7f8c8d" stroke-width="2"/>
     <circle cx="181.2" cy="348.2" r="7" fill="#7f8c8d"/>
     <circle cx="230.3" cy="213.7" r="5.5" fill="#2e86c1"/>
     <circle cx="336.9" cy="123.2" r="5.5" fill="#2e86c1"/>
@@ -74,27 +87,27 @@
   </g>
 
   <g class="annot">
-    <text x="642" y="487">c=4</text>
-    <text x="733" y="321">c=16</text>
-    <text x="820" y="285">c=32</text>
-    <text x="763" y="340">c=16</text>
-    <text x="241" y="207">c=4</text>
-    <text x="325" y="142">c=16</text>
-    <text x="394" y="112">c=32</text>
+    <text x="190" y="338">c=1 · 100%</text>
+    <text x="763" y="340">c=16 · 3% in budget</text>
+    <text x="241" y="207">c=4 · 100%</text>
+    <text x="325" y="142">c=16 · 100%</text>
+    <text x="394" y="112">c=32 · 100%</text>
   </g>
 
   <g>
-    <rect x="112" y="389" width="302" height="88" rx="9" fill="#ffffff" fill-opacity="0.94" stroke="#dbe4ef"/>
-    <line x1="128" y1="409" x2="162" y2="409" stroke="#e67e22" stroke-width="2.5"/>
-    <circle cx="145" cy="409" r="4.5" fill="#e67e22"/>
-    <text x="174" y="413" class="legend">Hugging Face padded static batching</text>
+    <rect x="112" y="362" width="360" height="118" rx="9" fill="#ffffff" fill-opacity="0.94" stroke="#dbe4ef"/>
+    <line x1="128" y1="378" x2="162" y2="378" stroke="#7f8c8d" stroke-width="2.5"/>
+    <circle cx="145" cy="378" r="4.5" fill="#7f8c8d"/>
+    <text x="174" y="382" class="legend">SGLang one running request</text>
 
-    <line x1="128" y1="430" x2="162" y2="430" stroke="#7f8c8d" stroke-width="2.5"/>
-    <circle cx="145" cy="430" r="4.5" fill="#7f8c8d"/>
-    <text x="174" y="434" class="legend">SGLang one running request</text>
+    <line x1="128" y1="399" x2="162" y2="399" stroke="#2e86c1" stroke-width="2.5"/>
+    <circle cx="145" cy="399" r="4.5" fill="#2e86c1"/>
+    <text x="174" y="403" class="legend">SGLang continuous batching</text>
 
-    <line x1="128" y1="451" x2="162" y2="451" stroke="#2e86c1" stroke-width="2.5"/>
-    <circle cx="145" cy="451" r="4.5" fill="#2e86c1"/>
-    <text x="174" y="455" class="legend">SGLang continuous batching</text>
+    <circle cx="145" cy="421" r="4.5" fill="#ffffff" stroke="#7f8c8d" stroke-width="1.8"/>
+    <text x="174" y="425" class="legend">below goodput threshold (3% in budget)</text>
+
+    <text x="126" y="447" font-size="11" fill="#64748b">Goodput threshold: TTFT ≤ 1 s and TPOT ≤ 0.1 s</text>
+    <text x="126" y="464" font-size="11" fill="#64748b">Filled markers meet the threshold; hollow markers fall below.</text>
   </g>
 </svg>
