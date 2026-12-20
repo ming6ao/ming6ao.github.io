@@ -17,7 +17,7 @@ function isDue({ data }: Post) {
   );
 }
 
-/** Only published posts are built and listed. */
+/** Posts are built and listed while drafts stay visible with a Draft label. */
 export function postFilter(post: Post) {
-  return post.data.status !== "draft" && isDue(post);
+  return isDue(post);
 }

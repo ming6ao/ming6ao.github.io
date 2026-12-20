@@ -43,6 +43,7 @@ const {
   timezone,
   author,
   tags,
+  status,
 } = post.data;
 
 const { Content, headings } = await render(post);
@@ -111,6 +112,15 @@ const ogImage = ogImageUrl
 
       <div class="min-w-0">
         <header class="w-full">
+          {
+            status === "draft" && (
+              <p class="mb-3">
+                <span class="border-border bg-muted text-muted-foreground inline-flex rounded-full border px-2 py-0.5 font-mono text-[11px] leading-4 tracking-[0.12em] uppercase">
+                  {t.post.draft}
+                </span>
+              </p>
+            )
+          }
           <h1
             style={{ viewTransitionName: toTransitionName(post.id) }}
             class="text-foreground text-3xl font-semibold tracking-tight text-balance sm:text-4xl"

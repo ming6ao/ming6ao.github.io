@@ -10,7 +10,7 @@ export async function getStaticPaths() {
   }
 
   const posts = await getCollection("posts").then(p =>
-    p.filter(({ data }) => data.status !== "draft" && !data.ogImage)
+    p.filter(({ data }) => !data.ogImage)
   );
 
   return posts.map(post => ({

@@ -50,7 +50,9 @@ skeleton from `.vscode/blog.code-snippets`.
 Subdirectories become path segments, and a file or directory starting with an
 underscore is ignored.
 
-- `status: draft` removes a post from every build.
+- `status: draft` marks a post as a draft. Draft posts are still built and
+  listed, and their cards and pages show a Draft label. Set `status: published`
+  to remove the label.
 - A `pubDatetime` in the future keeps a post out of the production build until
   that time, while the development server still shows it for previewing.
 

@@ -11,6 +11,7 @@ export interface UIStrings {
     onThisPage: string;
     citePost: string;
     minRead: string;
+    draft: string;
   };
   pagination: {
     prev: string;

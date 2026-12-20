@@ -197,8 +197,9 @@ Node versions are declared in three places and should be raised together:
 
 - **Revise a post.** Update the body and set `modDatetime` so the list pages
   reorder and an "Updated" label appears.
-- **Retire a post.** Set `status: draft`; the file and its history remain, and the
-  post is removed from every build.
+- **Mark a post as a draft.** Set `status: draft`; the post stays visible and
+  its card and page show a Draft label. Set `status: published` to remove the
+  label.
 - **Rename a post.** This changes its URL and breaks existing links. Prefer adding
   a redirect over renaming something already shared.
 
@@ -225,8 +226,8 @@ rm -rf node_modules dist .astro
 npm ci && npm run build
 ```
 
-**A post returns 404 after publishing.** Check its `status` is not `draft` and
-that its `pubDatetime` is not in the future.
+**A post returns 404 after publishing.** Check that its `pubDatetime` is not in
+the future. Draft posts remain visible and are marked with a Draft label.
 
 **The deploy job fails with a permissions error.** Confirm **Settings → Pages →
 Source** is set to **GitHub Actions**.

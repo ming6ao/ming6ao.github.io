@@ -13,6 +13,7 @@ export default {
     onThisPage: "On this page",
     citePost: "Cite this post",
     minRead: "min read",
+    draft: "Draft",
   },
   pagination: {
     prev: "Prev",

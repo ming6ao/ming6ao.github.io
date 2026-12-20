@@ -13,7 +13,8 @@ type Props = {
 
 const { variant: Heading = "h2", id, data, filePath, body } = Astro.props;
 
-const { title, description, pubDatetime, modDatetime, timezone, tags } = data;
+const { title, description, pubDatetime, modDatetime, timezone, tags, status } =
+  data;
 const t = useTranslations(Astro.currentLocale);
 const readingTime = getReadingTime(body);
 ---
@@ -34,6 +35,16 @@ const readingTime = getReadingTime(body);
     <div
       class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs"
     >
+      {
+        status === "draft" && (
+          <>
+            <span class="border-border bg-muted text-muted-foreground rounded-full border px-2 py-0.5 font-mono text-[11px] leading-4 tracking-[0.12em] uppercase">
+              {t.post.draft}
+            </span>
+            <span aria-hidden="true">·</span>
+          </>
+        )
+      }
       <Datetime {pubDatetime} {modDatetime} {timezone} />
       <span aria-hidden="true">·</span>
       <span>{readingTime} {t.post.minRead}</span>
