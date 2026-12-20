@@ -70,17 +70,17 @@ Measured on one Tesla T4 with Qwen/Qwen3-0.6B in fp16, using the [benchmark note
 
 The Hugging Face sequential arm (`hf_seq`) is not shown: its original implementation accidentally placed all requests in one padded batch instead of running them one at a time, so those numbers were invalid. The loop is fixed in the notebook; this section will include the corrected baseline after a rerun.
 
-| Arm | Concurrency | Throughput (tok/s) | Median end-to-end (s) | p99 end-to-end (s) | Goodput (req/s) | In budget |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hugging Face padded static batching | 4 | 49 | 15.68 | 31.34 | 0.000 | 0% |
-| Hugging Face padded static batching | 16 | 151 | 21.04 | 25.73 | 0.000 | 0% |
-| Hugging Face padded static batching | 32 | 204 | 32.00 | 32.15 | 0.000 | 0% |
-| SGLang one running request | 1 | 127 | 1.52 | 4.05 | 0.622 | 100% |
-| SGLang one running request | 16 | 127 | 24.44 | 29.91 | 0.019 | 3% |
-| SGLang continuous batching | 1 | 127 | 1.52 | 4.05 | 0.622 | 100% |
-| SGLang continuous batching | 4 | 380 | 1.93 | 5.21 | 1.865 | 100% |
-| SGLang continuous batching | 16 | 795 | 3.24 | 7.56 | 3.906 | 100% |
-| SGLang continuous batching | 32 | 834 | 4.08 | 7.80 | 4.098 | 100% |
+| Arm                                 | Concurrency | Throughput (tok/s) | Median end-to-end (s) | p99 end-to-end (s) | Goodput (req/s) | In budget |
+| ----------------------------------- | ----------: | -----------------: | --------------------: | -----------------: | --------------: | --------: |
+| Hugging Face padded static batching |           4 |                 49 |                 15.68 |              31.34 |           0.000 |        0% |
+| Hugging Face padded static batching |          16 |                151 |                 21.04 |              25.73 |           0.000 |        0% |
+| Hugging Face padded static batching |          32 |                204 |                 32.00 |              32.15 |           0.000 |        0% |
+| SGLang one running request          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
+| SGLang one running request          |          16 |                127 |                 24.44 |              29.91 |           0.019 |        3% |
+| SGLang continuous batching          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
+| SGLang continuous batching          |           4 |                380 |                  1.93 |               5.21 |           1.865 |      100% |
+| SGLang continuous batching          |          16 |                795 |                  3.24 |               7.56 |           3.906 |      100% |
+| SGLang continuous batching          |          32 |                834 |                  4.08 |               7.80 |           4.098 |      100% |
 
 **Key results**
 
