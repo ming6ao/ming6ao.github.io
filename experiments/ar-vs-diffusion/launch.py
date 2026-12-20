@@ -50,6 +50,8 @@ def main() -> None:
             f"only {len(gpus)} given; models share devices in turn"
         )
 
+    failed = False
+
     for seed in seeds:
         procs: list[tuple[str, subprocess.Popen, Path]] = []
         for i, arch in enumerate(archs):
@@ -93,6 +95,7 @@ def main() -> None:
         for arch, proc, log_path in procs:
             code = proc.wait()
             if code != 0:
+                failed = True
                 print(f"[launch] {arch} seed {seed} failed with code {code}. See {log_path}")
         if procs:
             print(f"[launch] seed {seed} group finished in {time.perf_counter() - t0:.1f}s")
@@ -112,6 +115,9 @@ def main() -> None:
                 f"{done.get('tokens_per_second', 0):>6.0f}  "
                 f"{done.get('peak_memory_mb', 0):>8.0f}  {done.get('n_params', 0):>8,}"
             )
+
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
