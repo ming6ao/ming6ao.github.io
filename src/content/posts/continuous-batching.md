@@ -8,10 +8,10 @@ tags:
   - serving
   - scheduling
   - gpu
-description: "Why decode is memory-bound, how paged KV cache, chunked prefill, and overlapped scheduling keep the GPU busy, and a T4 benchmark where continuous batching raises goodput 6.6 times."
+description: "Why decode is memory-bound, how paged KV cache, chunked prefill, and overlapped scheduling keep the GPU busy, and a T4 benchmark where continuous batching raises useful throughput 6.6 times."
 ---
 
-Serving a language model one request at a time leaves most of the machine idle. **Batching** puts more tokens behind each weight read; **continuous batching** adds a scheduler that keeps every slot full as requests arrive and finish. On one T4, continuous batching raised <abbr title="Requests per second that finish inside the latency budget, rather than raw token throughput.">goodput</abbr> **6.6×** over the same SGLang engine limited to one running request.
+Serving a language model one request at a time leaves most of the machine idle. **Batching** puts more tokens behind each weight read; **continuous batching** adds a scheduler that keeps every slot full as requests arrive and finish. On one T4, continuous batching pushed useful output throughput to 834 tokens/s at 32 concurrent requests, **6.6×** the 127 tokens/s of the same SGLang engine limited to one running request.
 
 <div class="notebook-actions" role="group" aria-label="Companion notebooks">
   <a class="notebook-button" href="https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb" target="_blank" rel="noopener noreferrer"><span class="notebook-button-title">Open simulation notebook ↗</span><span class="notebook-button-meta">CPU-only · runs in seconds</span></a>
@@ -19,16 +19,16 @@ Serving a language model one request at a time leaves most of the machine idle. 
 </div>
 
 > [!NOTE] Benchmark setup
-> One Tesla T4 with Qwen/Qwen3-0.6B in <abbr title="16-bit floating-point format used for model weights and activations.">fp16</abbr>, 32 seeded requests, medians over repeats in one Colab session. Both SGLang arms use the same streaming budget: <abbr title="Time to first token: latency from request start until the first streamed output token.">TTFT</abbr> ≤ 1 s and <abbr title="Time per output token: average latency between consecutive streamed tokens during decode.">TPOT</abbr> ≤ 0.1 s. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) has the full setup.
+> One Tesla T4 with Qwen/Qwen3-0.6B in <abbr title="16-bit floating-point format used for model weights and activations.">fp16</abbr>, 32 seeded requests, medians over repeats in one Colab session. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) has the full setup.
 
-![Throughput-latency frontier on log-log axes. SGLang with one running request stays flat at 127 tok/s, from 1.52 s at concurrency 1 to 24.44 s at concurrency 16. SGLang continuous batching climbs from 1.52 s and 127 tok/s to 380 tok/s at 1.93 s, 795 tok/s at 3.24 s, and 834 tok/s at 4.08 s. Horizontal whiskers extend from each median to p99 latency, reaching 29.91 s for one running request at concurrency 16 and 7.80 s for continuous batching at concurrency 32. The hollow point for one running request at concurrency 16 is below the goodput threshold (3% in budget); all other points are filled (100% in budget).](/images/batching/frontier.svg)
+![Throughput-latency frontier on log-log axes. SGLang with one running request stays flat at 127 tok/s, from 1.52 s at concurrency 1 to 24.44 s at concurrency 16. SGLang continuous batching climbs from 1.52 s and 127 tok/s to 380 tok/s at 1.93 s, 795 tok/s at 3.24 s, and 834 tok/s at 4.08 s. Horizontal whiskers extend from each median to p99 latency, reaching 29.91 s for one running request at concurrency 16 and 7.80 s for continuous batching at concurrency 32.](/images/batching/frontier.svg)
 
-_Figure 1. Throughput-latency frontier on one T4 comparing SGLang limited to one running request with continuous batching; filled markers meet the goodput threshold and hollow markers fall below it._
+_Figure 1. Throughput-latency frontier on one T4 comparing SGLang limited to one running request with continuous batching._
 
 **Key results**
 
-- **Continuous batching delivers the best frontier.** At 32 concurrent requests it reaches 834 tok/s at 4.08 s median latency; SGLang with one running request stays at 127 tok/s and stretches to 24.44 s at concurrency 16 (Figure 1).
-- **Goodput scales with concurrency.** Continuous batching climbs from 0.622 req/s at concurrency 1 to 3.906 at 16 and 4.098 at 32, all 100% in budget. One running request falls from 0.622 req/s at concurrency 1 to 0.019 req/s at 16, where only 3% of requests are in budget (Figure 1).
+- **Continuous batching delivers the best frontier.** At 32 concurrent requests it reaches 834 tokens/s at 4.08 s median latency; SGLang with one running request stays at 127 tokens/s and stretches to 24.44 s at concurrency 16 (Figure 1).
+- **More concurrency raises throughput, with rising latency.** Continuous batching grows from 127 tokens/s at concurrency 1 to 795 at 16 and 834 at 32, while median latency rises from 1.52 s to 3.24 s and 4.08 s (Figure 1).
 
 ## Why batching helps
 
