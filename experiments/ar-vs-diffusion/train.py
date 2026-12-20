@@ -116,6 +116,11 @@ def lr_at(step: int, total: int, peak: float, warmup: int, ratio: float) -> floa
     return peak * (ratio + (1.0 - ratio) * cosine)
 
 
+def cuda_index(device: torch.device) -> int:
+    """Return the integer index for CUDA allocation APIs."""
+    return device.index if device.index is not None else torch.cuda.current_device()
+
+
 def sync(device: torch.device) -> None:
     if device.type == "cuda":
         torch.cuda.synchronize(device)
@@ -124,7 +129,7 @@ def sync(device: torch.device) -> None:
 def peak_memory_mb(device: torch.device) -> float:
     if device.type != "cuda":
         return 0.0
-    return torch.cuda.max_memory_allocated(device) / 2**20
+    return torch.cuda.max_memory_allocated(cuda_index(device)) / 2**20
 
 
 def eval_steps_for(args: argparse.Namespace, eval_digits: int) -> list[int]:
@@ -204,7 +209,6 @@ def main(argv: list[str] | None = None) -> None:
     torch.manual_seed(args.seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(args.seed)
-        torch.cuda.reset_peak_memory_stats(device)
 
     run_dir = Path(args.out) / args.arch / f"seed{args.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -225,6 +229,10 @@ def main(argv: list[str] | None = None) -> None:
         d_model=args.d_model,
     )
     model = build_model(cfg, args.arch).to(device)
+    if device.type == "cuda":
+        # The allocator is initialized by the model transfer above. Resetting
+        # before any GPU allocation fails on PyTorch builds with lazy init.
+        torch.cuda.reset_peak_memory_stats(cuda_index(device))
     n_params = count_parameters(model)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(
@@ -246,7 +254,11 @@ def main(argv: list[str] | None = None) -> None:
         "seed": args.seed,
         "preset": args.preset,
         "device": str(device),
-        "device_name": torch.cuda.get_device_name(device) if device.type == "cuda" else platform.processor(),
+        "device_name": (
+            torch.cuda.get_device_name(cuda_index(device))
+            if device.type == "cuda"
+            else platform.processor()
+        ),
         "torch": torch.__version__,
         "python": platform.python_version(),
         "git_commit": git_commit(),
