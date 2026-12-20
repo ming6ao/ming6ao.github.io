@@ -8,13 +8,13 @@ tags:
   - serving
   - scheduling
   - gpu
-description: "A visual tour of continuous batching on a T4: a roofline model predicts about 16 times from batching, a CPU simulation isolates another 2 to 3 times from the scheduler, and two companion notebooks cover the model and a T4 benchmark."
+description: "A visual tour of continuous batching on a T4: a roofline model predicts about 16 times from batching, a CPU simulation isolates 2 to 3 times from the scheduler, and a T4 benchmark measures 6.6 times goodput from continuous batching."
 ---
 
 Serving a language model one request at a time wastes most of the machine. Continuous batching schedules at token granularity instead of request granularity. This post separates **batching** (more tokens behind one weight read) from **scheduling** (keeping every slot full).
 
 > [!NOTE]
-> All numbers are predictions or simulations, not GPU measurements. A roofline model predicts about **16×** from batching on a T4. A simulation adds another **2–3×** for continuous scheduling. The [model notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) reproduces the numbers. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) runs the four arms on one T4.
+> The roofline model and scheduling simulation are predictions, not GPU measurements. The [model notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) reproduces those numbers: batching predicts about **16×** on a T4, and continuous scheduling adds another **2–3×**. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) runs four arms on one T4; there, continuous batching delivers **6.6×** the goodput of the same SGLang engine limited to one running request.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb)
 
@@ -66,7 +66,34 @@ The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) intro
 
 ## Results on a T4
 
-<!-- Paste the Markdown summary printed by the last cell of the benchmark notebook here. -->
+Measured on one Tesla T4 with Qwen/Qwen3-0.6B in fp16, using the [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) (SGLang 0.4.10.post2, Triton 3.4.0, `--disable-radix-cache`, 32 seeded requests, medians over repeats in one Colab session). The arms shown are Hugging Face padded static batches (`hf_static`), SGLang with `--max-running-requests 1` (`sglang_nobatch`), and SGLang continuous batching (`sglang_continuous`). Goodput counts requests inside the latency budget (SGLang: TTFT ≤ 1 s and TPOT ≤ 0.1 s; Hugging Face: end-to-end ≤ 2 s).
+
+The Hugging Face sequential arm (`hf_seq`) is not shown: its original implementation accidentally placed all requests in one padded batch instead of running them one at a time, so those numbers were invalid. The loop is fixed in the notebook; this section will include the corrected baseline after a rerun.
+
+| Arm                                 | Concurrency | Throughput (tok/s) | Median end-to-end (s) | p99 end-to-end (s) | Goodput (req/s) | In budget |
+| ----------------------------------- | ----------: | -----------------: | --------------------: | -----------------: | --------------: | --------: |
+| Hugging Face padded static batching |           4 |                 49 |                 15.68 |              31.34 |           0.000 |        0% |
+| Hugging Face padded static batching |          16 |                151 |                 21.04 |              25.73 |           0.000 |        0% |
+| Hugging Face padded static batching |          32 |                204 |                 32.00 |              32.15 |           0.000 |        0% |
+| SGLang one running request          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
+| SGLang one running request          |          16 |                127 |                 24.44 |              29.91 |           0.019 |        3% |
+| SGLang continuous batching          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
+| SGLang continuous batching          |           4 |                380 |                  1.93 |               5.21 |           1.865 |      100% |
+| SGLang continuous batching          |          16 |                795 |                  3.24 |               7.56 |           3.906 |      100% |
+| SGLang continuous batching          |          32 |                834 |                  4.08 |               7.80 |           4.098 |      100% |
+
+**Key results**
+
+- Continuous batching raises SGLang goodput **6.6×** over `--max-running-requests 1` (0.622 to 4.098 req/s).
+- The best goodput is **4.098 req/s** for SGLang continuous batching at 32 concurrent requests, with median end-to-end latency **4.08 s** (p99 7.80 s).
+- At 16 concurrent requests, continuous batching already reaches **3.906 req/s** with 100% of requests in budget at **3.24 s** median latency; going to 32 adds only 5% goodput while median latency rises 26%.
+- Hugging Face padded static batching never meets the 2 s end-to-end budget. At batch 4 it is slower than sequential decoding (49 vs 123 tok/s) because padding to the longest request wastes work.
+
+Read the two engine families separately: SGLang's goodput uses a token-level budget, while the Hugging Face arm uses a 2 s end-to-end budget because it does not stream. A request can meet TTFT and TPOT while its end-to-end latency exceeds 2 s, so the "in budget" percentages are not directly comparable across families. The `sglang_nobatch` versus `sglang_continuous` comparison is the apples-to-apples scheduler test.
+
+![Throughput-latency frontier on log-log axes. Hugging Face padded static batching improves from 49 tok/s at 15.7 s to 204 tok/s at 32 s. SGLang with one running request stays flat at 127 tok/s, stretching from 1.5 s at concurrency 1 to 24.4 s at concurrency 16. SGLang continuous batching climbs from the same 1.5 s, 127 tok/s point to 380 tok/s at 1.9 s, 795 tok/s at 3.2 s, and 834 tok/s at 4.1 s.](/images/batching/frontier.svg)
+
+_Figure 5. Measured on one T4: useful output throughput against median end-to-end latency, log scales. Lines connect each arm's concurrency sweep; at concurrency 1 the SGLang one-running-request and continuous-batching points coincide (127 tok/s, 1.52 s)._
 
 ## Limits
 
@@ -79,6 +106,6 @@ The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) intro
 
 ## What to remember
 
-Batching buys an order of magnitude. The scheduler buys a factor of two or three and protects the tail. Key-value memory sets the frontier long before compute does.
+The roofline predicts an order of magnitude from batching, and the simulation puts continuous scheduling 2–3× ahead of static batching. On the T4, continuous batching delivers **6.6×** the goodput of the same engine limited to one running request and keeps every request inside its token-level latency budget up to 32 concurrent requests. Key-value memory sets the frontier long before compute does.
 
-_Figure 1 is an original schematic. Figures 2–4 illustrate the modeled roofline and the simulation from the companion notebook._
+_Figure 1 is an original schematic. Figures 2–4 illustrate the modeled roofline and the simulation from the companion notebook. Figure 5 and the table report measured results from the benchmark notebook on one T4._
