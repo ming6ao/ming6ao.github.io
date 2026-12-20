@@ -8,104 +8,89 @@ tags:
   - serving
   - scheduling
   - gpu
-description: "A visual tour of continuous batching on a T4: a roofline model predicts about 16 times from batching, a CPU simulation isolates 2 to 3 times from the scheduler, and a T4 benchmark measures 6.6 times goodput from continuous batching."
+description: "Why decode is memory-bound, how paged KV cache, chunked prefill, and overlapped scheduling keep the GPU busy, and a T4 benchmark where continuous batching raises goodput 6.6 times."
 ---
 
-Serving a language model one request at a time wastes most of the machine. Continuous batching schedules at token granularity instead of request granularity. This post separates **batching** (more tokens behind one weight read) from **scheduling** (keeping every slot full).
+Serving a language model one request at a time leaves most of the machine idle. **Batching** puts more tokens behind each weight read; **continuous batching** adds a scheduler that keeps every slot full as requests arrive and finish. On one T4, continuous batching raised <abbr title="Requests per second that finish inside the latency budget, rather than raw token throughput.">goodput</abbr> **6.6×** over the same SGLang engine limited to one running request.
 
-> [!NOTE]
-> The roofline model and scheduling simulation are predictions, not GPU measurements. The [model notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) reproduces those numbers: batching predicts about **16×** on a T4, and continuous scheduling adds another **2–3×**. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) runs four arms on one T4; there, continuous batching delivers **6.6×** the goodput of the same SGLang engine limited to one running request.
+<div class="notebook-actions" role="group" aria-label="Companion notebooks">
+  <a class="notebook-button" href="https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb" target="_blank" rel="noopener noreferrer"><span class="notebook-button-title">Open simulation notebook ↗</span><span class="notebook-button-meta">CPU-only · runs in seconds</span></a>
+  <a class="notebook-button" href="https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb" target="_blank" rel="noopener noreferrer"><span class="notebook-button-title">Open benchmark notebook ↗</span><span class="notebook-button-meta">One T4 · about 5–10 minutes</span></a>
+</div>
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb)
+> [!NOTE] Benchmark setup
+> One Tesla T4 with Qwen/Qwen3-0.6B in <abbr title="16-bit floating-point format used for model weights and activations.">fp16</abbr>, 32 seeded requests, medians over repeats in one Colab session. Both SGLang arms use the same streaming budget: <abbr title="Time to first token: latency from request start until the first streamed output token.">TTFT</abbr> ≤ 1 s and <abbr title="Time per output token: average latency between consecutive streamed tokens during decode.">TPOT</abbr> ≤ 0.1 s. The [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) has the full setup.
 
-## Roofline: batching
+![Throughput-latency frontier on log-log axes. SGLang with one running request stays flat at 127 tok/s, from 1.52 s at concurrency 1 to 24.44 s at concurrency 16. SGLang continuous batching climbs from 1.52 s and 127 tok/s to 380 tok/s at 1.93 s, 795 tok/s at 3.24 s, and 834 tok/s at 4.08 s. Horizontal whiskers extend from each median to p99 latency, reaching 29.91 s for one running request at concurrency 16 and 7.80 s for continuous batching at concurrency 32. The hollow point for one running request at concurrency 16 is below the goodput threshold (3% in budget); all other points are filled (100% in budget).](/images/batching/frontier.svg)
 
-At batch 1, one decode step streams 1.19 GB of Qwen3-0.6B fp16 weights from high-bandwidth memory (HBM) to emit one token. Arithmetic intensity is $1$ FLOP/byte, far below the T4 ridge point of $65\,\text{TFLOPS} / 320\,\text{GB/s} \approx 203$ FLOP/byte. Batch 1 is memory-starved, not compute-starved.
-
-> [!DEFINITION] Roofline and decode
-> The roofline model bounds throughput by memory bandwidth and compute peak. Arithmetic intensity is FLOPs divided by bytes moved. The ridge point is the intensity where memory bandwidth and compute peak meet. A decode step produces one output token for each active request. The KV cache stores attention keys and values for processed tokens. FP16 is a 16-bit floating-point format.
-
-![At batch 1, one 1.19 GB weight read produces one token at about 3.9 ms and 256 tokens per second. At batch 64, the same read feeds 64 tokens, for 4,137 aggregate tokens per second at 15.5 ms per step.](/images/batching/decode-step.svg)
-
-_Figure 1. Modeled: one decode step at batch 1 versus batch 64. The weight read is identical. Batch 64 puts 64 tokens behind it and trades ~4× slower steps for 64× the work._
-
-The model prices a decode step as weight plus key-value (KV) cache traffic over HBM bandwidth: $(W + B \cdot KV \cdot c) / BW$. All sizes are in bytes, except $BW$: $W = 1.19$ GB is the weight size, and $KV = 112$ KiB is the cache size per token. The context length is $c = 512$ tokens, the batch size is $B$, and the HBM bandwidth is $BW = 320$ GB/s. Compute never binds in this range.
-
-![Modeled line chart: aggregate throughput rises from 256 tokens per second at batch 1 to 4,137 at batch 64 and 4,704 at batch 128. Step time rises from 3.9 to 15.5 and 27.2 milliseconds. The whole range stays below the T4 compute ridge. A 16 GB T4 holds about 117 thousand tokens in its key-value cache.](/images/batching/roofline-t4.svg)
-
-_Figure 2. Modeled: throughput rises 16.2× from batch 1 (256 tokens per second) to batch 64 (4,137 tokens per second). The range stays memory-bound: a 16 GB T4 has key-value budget for about 117k tokens, or 228 concurrent 512-token sessions._
-
-## Simulation: scheduling
-
-Static batching pads a fixed chunk of requests to its longest member and runs until the whole chunk finishes. This causes **padding waste** and **head-of-line blocking**. Continuous batching refills a slot as soon as its request emits its last token.
-
-The simulation isolates the scheduler. One decode step costs one time unit regardless of batch size. The simulation draws seeded log-normal output lengths from 16 to 512 tokens. At 1,024 requests and batch 32, static batching keeps slots busy 41% of the time versus 96% for continuous batching. Median latency is 8,015 versus 3,163 steps.
-
-![Four timeline panels from the batching simulator, with 8 requests and batch size 4. In the closed queue, static batching holds slots idle for padding waste and finishes in 230 steps; continuous batching refills freed slots and finishes in 130. With staggered arrivals, static batching makes short requests wait behind the 400-token request, while continuous batching starts them as slots free.](/images/batching/static-vs-continuous.svg)
-
-_Figure 3. Simulated: 8 requests at batch 4. Static batching takes 230 steps versus 130 for continuous batching. With staggered arrivals, a short request waits behind the 400-token request; median latency is 448 versus 95 steps._
-
-The 2.34× gain has a limit. Static batching finishes a batch of $B$ requests in $\mathbb{E}[\max_B L]$ steps, the time of the longest request in the batch. Continuous batching drains the same work in about $\mathbb{E}[L]$ steps per slot, the time of an average request. The speedup tracks the ratio $\mathbb{E}[\max_B L]/\mathbb{E}[L]$. That ratio grows when output lengths vary more.
-
-![Two charts over output-length coefficient of variation from 0 to 2. Left: speedup rises from 1.0 to 2.87. Right: static batching slot use falls from 100% to 32%, while continuous batching stays above 92%.](/images/batching/variance-sweep.svg)
-
-_Figure 4. Simulated at batch 32, 1,024 requests. Speedup grows from 1.57× at coefficient of variation (CV) 0.25 to 2.87× at CV 2.0. Static batching slot use falls from 100% to 32%; continuous batching stays above 92%._
-
-## How the scheduler works
-
-Continuous batching schedules one token per request at every decode step. Three mechanisms make it practical:
-
-- A **paged KV cache** allocates cache blocks as pages, not as worst-case contiguous buffers.
-- **Chunked prefill** splits a long prompt and interleaves its parts so it does not stall decode.
-- **Overlapped scheduling** lets the CPU plan step $n+1$ while the GPU runs step $n$.
-
-> [!DEFINITION] Prefill and scheduling
-> Prefill is the pass that processes the input prompt. Decode is the pass that emits output tokens. Chunked prefill splits a long prompt into parts. Overlapped scheduling plans the next step on the CPU while the GPU runs the current step.
-
-The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) introduced this design. SGLang adds RadixAttention prefix caching and CUDA graphs.
-
-## Results on a T4
-
-Measured on one Tesla T4 with Qwen/Qwen3-0.6B in fp16, using the [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) (SGLang 0.4.10.post2, Triton 3.4.0, `--disable-radix-cache`, 32 seeded requests, medians over repeats in one Colab session). The arms shown are Hugging Face padded static batches (`hf_static`), SGLang with `--max-running-requests 1` (`sglang_nobatch`), and SGLang continuous batching (`sglang_continuous`). Goodput counts requests inside the latency budget (SGLang: TTFT ≤ 1 s and TPOT ≤ 0.1 s; Hugging Face: end-to-end ≤ 2 s).
-
-The Hugging Face sequential arm (`hf_seq`) is not shown: its original implementation accidentally placed all requests in one padded batch instead of running them one at a time, so those numbers were invalid. The loop is fixed in the notebook; this section will include the corrected baseline after a rerun.
-
-| Arm                                 | Concurrency | Throughput (tok/s) | Median end-to-end (s) | p99 end-to-end (s) | Goodput (req/s) | In budget |
-| ----------------------------------- | ----------: | -----------------: | --------------------: | -----------------: | --------------: | --------: |
-| Hugging Face padded static batching |           4 |                 49 |                 15.68 |              31.34 |           0.000 |        0% |
-| Hugging Face padded static batching |          16 |                151 |                 21.04 |              25.73 |           0.000 |        0% |
-| Hugging Face padded static batching |          32 |                204 |                 32.00 |              32.15 |           0.000 |        0% |
-| SGLang one running request          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
-| SGLang one running request          |          16 |                127 |                 24.44 |              29.91 |           0.019 |        3% |
-| SGLang continuous batching          |           1 |                127 |                  1.52 |               4.05 |           0.622 |      100% |
-| SGLang continuous batching          |           4 |                380 |                  1.93 |               5.21 |           1.865 |      100% |
-| SGLang continuous batching          |          16 |                795 |                  3.24 |               7.56 |           3.906 |      100% |
-| SGLang continuous batching          |          32 |                834 |                  4.08 |               7.80 |           4.098 |      100% |
+_Figure 1. Throughput-latency frontier on one T4 comparing SGLang limited to one running request with continuous batching; filled markers meet the goodput threshold and hollow markers fall below it._
 
 **Key results**
 
-- Continuous batching raises SGLang goodput **6.6×** over `--max-running-requests 1` (0.622 to 4.098 req/s).
-- The best goodput is **4.098 req/s** for SGLang continuous batching at 32 concurrent requests, with median end-to-end latency **4.08 s** (p99 7.80 s).
-- At 16 concurrent requests, continuous batching already reaches **3.906 req/s** with 100% of requests in budget at **3.24 s** median latency; going to 32 adds only 5% goodput while median latency rises 26%.
-- Hugging Face padded static batching never meets the 2 s end-to-end budget. At batch 4 it is slower than sequential decoding (49 vs 123 tok/s) because padding to the longest request wastes work.
+- **Continuous batching delivers the best frontier.** At 32 concurrent requests it reaches 834 tok/s at 4.08 s median latency; SGLang with one running request stays at 127 tok/s and stretches to 24.44 s at concurrency 16 (Figure 1).
+- **Goodput scales with concurrency.** Continuous batching climbs from 0.622 req/s at concurrency 1 to 3.906 at 16 and 4.098 at 32, all 100% in budget. One running request falls from 0.622 req/s at concurrency 1 to 0.019 req/s at 16, where only 3% of requests are in budget (Figure 1).
 
-Read the two engine families separately: SGLang's goodput uses a token-level budget, while the Hugging Face arm uses a 2 s end-to-end budget because it does not stream. A request can meet TTFT and TPOT while its end-to-end latency exceeds 2 s, so the "in budget" percentages are not directly comparable across families. The `sglang_nobatch` versus `sglang_continuous` comparison is the apples-to-apples scheduler test.
+## Why batching helps
 
-![Throughput-latency frontier on log-log axes. Hugging Face padded static batching improves from 49 tok/s at 15.7 s to 204 tok/s at 32 s. SGLang with one running request stays flat at 127 tok/s, stretching from 1.5 s at concurrency 1 to 24.4 s at concurrency 16. SGLang continuous batching climbs from the same 1.5 s, 127 tok/s point to 380 tok/s at 1.9 s, 795 tok/s at 3.2 s, and 834 tok/s at 4.1 s.](/images/batching/frontier.svg)
+Each <abbr title="The generation pass that emits one output token per active request per step.">decode</abbr> step streams the model weights from <abbr title="High-bandwidth memory: the GPU memory that holds model weights and the KV cache.">HBM</abbr> to produce one token per active request. At batch 1, the <abbr title="FLOPs performed per byte of memory traffic.">arithmetic intensity</abbr> is about 1 FLOP/byte, far below a T4's <abbr title="The arithmetic intensity where memory bandwidth and compute peak deliver equal throughput.">ridge point</abbr>. The GPU is memory-starved, not compute-starved, and the same weight read can feed many more tokens.
 
-_Figure 5. Measured on one T4: useful output throughput against median end-to-end latency, log scales. Lines connect each arm's concurrency sweep; at concurrency 1 the SGLang one-running-request and continuous-batching points coincide (127 tok/s, 1.52 s)._
+The <abbr title="A performance model that bounds throughput by memory bandwidth and compute peak.">roofline model</abbr> predicts that batching 64 requests raises aggregate throughput about **16×** on a T4 (256 to 4,137 tokens/s). Memory still sets the ceiling: a 16 GB T4 holds about 117k tokens of <abbr title="Key-value cache: attention keys and values stored for processed tokens and reused at every decode step.">KV cache</abbr>, or 228 concurrent 512-token sessions.
+
+> [!NOTE] Roofline details
+> The [simulation notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) derives both numbers and includes the full T4 memory-budget calculation.
+
+## Simulation: static vs continuous batching
+
+Static batching pads a fixed chunk of requests to the longest member and holds every slot until the chunk finishes. That wastes compute on <abbr title="Tokens padded beyond a request's actual output length.">padding waste</abbr> and creates <abbr title="A short request waits for earlier, longer work in the same batch to finish.">head-of-line blocking</abbr>: a short request waits behind its longest neighbor. Continuous batching schedules at token granularity, refilling a slot as soon as a request emits its last token.
+
+![Four timeline panels from the batching simulator, with 8 requests and batch size 4. In the closed queue, static batching holds slots idle for padding waste and finishes in 230 steps; continuous batching refills freed slots and finishes in 130. With staggered arrivals, static batching makes short requests wait behind the 400-token request, while continuous batching starts them as slots free.](/images/batching/static-vs-continuous.svg)
+
+_Figure 2. Simulated: 8 requests at batch 4. Static batching takes 230 steps versus 130 for continuous batching. With staggered arrivals, a short request waits behind the 400-token request; median latency is 448 versus 95 steps._
+
+Simulated at batch 32 with 1,024 requests, continuous batching keeps slots busy 96% of the time versus 41% for static batching and cuts median latency from 8,015 to 3,163 steps.
+
+> [!NOTE] Simulation setup
+> One decode step costs one time unit regardless of batch size. Output lengths are seeded log-normal values from 16 to 512 tokens; the variance sweep grows the speedup from roughly 1.6× to 2.9×. The [simulation notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) has the code.
+
+## How continuous batching works
+
+Continuous batching needs more than a refill policy. Three systems ideas make token-level scheduling practical.
+
+### Paged KV cache
+
+Reserving a worst-case contiguous cache region for each request wastes memory: a request that stops at 200 tokens may have reserved room for 2,000. A <abbr title="KV cache split into fixed-size blocks allocated on demand, like virtual memory pages.">paged KV cache</abbr> splits the cache into fixed-size blocks allocated on demand. Each request keeps a <abbr title="Per-request index mapping logical token blocks to physical KV-cache pages.">block table</abbr> that maps its logical token blocks to physical pages, so memory grows with actual sequence length and free pages do not need to be contiguous. Requests with a shared prefix can also point at the same physical page.
+
+![Left: two requests reserve eight contiguous KV cache blocks each, but use only three and four, leaving nine blocks reserved and idle. Right: block tables map the requests' logical blocks to pages P0 through P6, leaving nine pages free.](/images/batching/paged-kv-cache.svg)
+
+_Figure 3. Schematic: contiguous worst-case reservation versus paged allocation. Each request allocates only the pages it uses; the block table supplies their order._
+
+### Chunked prefill
+
+<abbr title="The pass that processes the input prompt before the first output token.">Prefill</abbr> processes the input prompt and is compute-heavy; decode emits one token per active request and is memory-heavy. If a long prompt runs as one unpreemptable step, every active decode request waits behind it and inter-token latency spikes. <abbr title="Splitting a long prompt into smaller chunks scheduled alongside decode steps.">Chunked prefill</abbr> splits the prompt into smaller chunks and schedules them alongside decode tokens within a per-step <abbr title="Maximum number of prefill plus decode tokens scheduled in one GPU step.">token budget</abbr>. Other requests keep streaming while the long prompt is processed over several steps.
+
+![Two GPU step timelines. Top: a long prompt prefill occupies four step-times and blocks decode for two active requests. Bottom: the same prompt is split into four chunks scheduled in steps four through seven alongside decode tokens, so the other requests keep emitting tokens every step.](/images/batching/chunked-prefill.svg)
+
+_Figure 4. Schematic: an unchunked prefill stalls decode for every active request, while chunked prefill bounds the pause by sharing each step with decode work._
+
+### Overlapped scheduling
+
+Every decode step also needs CPU work: choose the next batch, update request metadata, and launch GPU kernels. If the GPU waits for that planning each step, the gap appears as bubbles between steps. <abbr title="Planning step n+1 on the CPU while the GPU executes step n.">Overlapped scheduling</abbr> prepares step n+1 on the CPU while the GPU executes step n, so the next batch is queued before the GPU goes idle. It helps most when scheduling and <abbr title="CPU and driver time spent preparing and submitting GPU work.">launch overhead</abbr> is large relative to a step.
+
+![Two CPU and GPU timelines. Top: serial scheduling alternates planning and execution, leaving four idle gaps on the GPU before four back-to-back GPU steps. Bottom: planning for the next step overlaps the previous GPU step, so the four GPU steps run back to back with no gaps.](/images/batching/overlapped-scheduling.svg)
+
+_Figure 5. Schematic: serial scheduling leaves the GPU idle between steps; overlapped scheduling hides CPU planning behind the current GPU step._
+
+> [!NOTE] Origins
+> The [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) introduced this design. SGLang builds on it with prefix caching and CUDA graphs; the benchmark above uses SGLang.
 
 ## Limits
 
-- **Compute-bound batches.** Once compute sets the step time, another request only adds latency. A T4 with a 0.6B model hits KV memory first. An H100 with a 70B model hits compute much sooner.
-- **Prefill-heavy traffic.** Prefill is compute-bound and does not amortize the same way. Long prompts with strict time-to-first-token (TTFT) requirements call for prefill and decode disaggregation, not a bigger batch.
-- **Two GPUs over PCIe.** Tensor parallelism all-reduces at every layer boundary, and a T4 pair has no NVLink. Two data-parallel replicas avoid that cost. The benchmark stays on one T4.
+- **KV memory, not compute, binds first here.** A 16 GB T4 runs out of KV-cache budget before a 0.6B model saturates compute. Larger models on larger GPUs hit compute sooner.
+- **Prefill-heavy traffic behaves differently.** Long prompts are compute-bound; chunking or prefill/decode disaggregation matters more than a bigger batch.
+- **One T4, one model.** The T4 is <abbr title="NVIDIA compute capability for Volta and Turing GPUs; it has no bfloat16 support and no FlashAttention.">sm_75</abbr>, so transfer the shape of these results, not their absolute numbers.
 
-> [!DEFINITION] Parallelism and disaggregation
-> Prefill and decode disaggregation runs prefill and decode on separate workers. Tensor parallelism splits each layer across devices. Data parallelism runs full model copies on different batches. An all-reduce sums partial results across devices. NVLink is a high-bandwidth GPU interconnect.
+## Reproduce it
 
-## What to remember
+Start with the [simulation notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb) to see the roofline and scheduler simulation on a CPU in seconds. Then open the [benchmark notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb) on a T4 to reproduce the measured plot. Both links are also at the top of this post, and both notebooks are self-contained.
 
-The roofline predicts an order of magnitude from batching, and the simulation puts continuous scheduling 2–3× ahead of static batching. On the T4, continuous batching delivers **6.6×** the goodput of the same engine limited to one running request and keeps every request inside its token-level latency budget up to 32 concurrent requests. Key-value memory sets the frontier long before compute does.
-
-_Figure 1 is an original schematic. Figures 2–4 illustrate the modeled roofline and the simulation from the companion notebook. Figure 5 and the table report measured results from the benchmark notebook on one T4._
+_Figure 1 reports measured results from the benchmark notebook on one T4. Figure 2 is simulation output from the simulation notebook; Figures 3–5 are schematics._

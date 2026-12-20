@@ -150,6 +150,16 @@ an explanation, or a reference. The `DEFINITION`, `EXPLANATION`, and `REFERENCE`
 types are reserved for those margin notes. Define each technical term when it
 first appears.
 
+For inline abbreviations and technical terms, wrap the first occurrence in
+`<abbr title="...">...</abbr>`:
+
+```markdown
+<abbr title="Time to first token: latency from request start until the first streamed output token.">TTFT</abbr>
+```
+
+The post script upgrades `abbr[title]` into an accessible hover and focus
+tooltip. Keep each definition to one or two sentences.
+
 ## Images
 
 **Relative to the post.** Place the image beside the post and reference it
@@ -168,6 +178,10 @@ already compressed.
 ```
 
 A path such as `/src/assets/images/foo.png` will not resolve in Markdown.
+
+If a plot already carries the same information as a table, show the plot and
+omit the table. Extend the plot when a few extra labels or axes are needed, and
+keep the full numeric table in the notebook output instead.
 
 ## Citations
 
@@ -201,11 +215,35 @@ controls accessible labels, and initialize any client script on
 
 ## Runnable notebooks
 
-Runnable companion notebooks live in `notebooks/` and are linked from the post
-with the official Colab badge:
+Runnable companion notebooks live in `notebooks/` and are linked from the post.
+For a single notebook, use the official Colab badge:
 
 ```markdown
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/bitwise-determinism-llm-inference.ipynb)
+```
+
+When a post has multiple notebooks, use styled action buttons with a short
+runtime or hardware hint:
+
+```html
+<div class="notebook-actions" role="group" aria-label="Companion notebooks">
+  <a
+    class="notebook-button"
+    href="https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4.ipynb"
+    target="_blank"
+    rel="noopener noreferrer"
+    ><span class="notebook-button-title">Open simulation notebook ↗</span
+    ><span class="notebook-button-meta">CPU-only · runs in seconds</span></a
+  >
+  <a
+    class="notebook-button"
+    href="https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/continuous-batching-t4-benchmark.ipynb"
+    target="_blank"
+    rel="noopener noreferrer"
+    ><span class="notebook-button-title">Open benchmark notebook ↗</span
+    ><span class="notebook-button-meta">One T4 · about 5–10 minutes</span></a
+  >
+</div>
 ```
 
 Keep notebooks self-contained and CPU-only where possible, using packages already
