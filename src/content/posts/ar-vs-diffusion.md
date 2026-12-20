@@ -18,7 +18,7 @@ description: "A compute-matched comparison of the autoregressive and diffusion c
 
 Autoregressive (AR) and diffusion language models are often compared as if they were different architectures. They do not have to be. The [tiny-diffusion](https://github.com/nathanrs/tiny-diffusion) project shows this cleanly: a small GPT and a masked diffusion model share almost all of their code on Tiny Shakespeare. This post adds a simple, compute-matched comparison on top of it.
 
-The backbone, tokenizer, data, optimizer, and sampling algorithms come from tiny-diffusion v2.0.0 (MIT license). The [Colab notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/ar-vs-diffusion-colab.ipynb) runs the whole comparison on one GPU, and the code lives in [`experiments/ar-vs-diffusion/`](https://github.com/ming6ao/ming6ao.github.io/tree/main/experiments/ar-vs-diffusion).
+The backbone, tokenizer, data, optimizer, and sampling algorithms come from tiny-diffusion v2.0.0 (MIT license). The [Colab notebook](https://colab.research.google.com/github/ming6ao/ming6ao.github.io/blob/main/notebooks/ar-vs-diffusion-colab.ipynb) runs the whole comparison on one GPU.
 
 ## One backbone, two objectives
 
