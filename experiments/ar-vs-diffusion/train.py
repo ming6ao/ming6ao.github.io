@@ -76,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr", type=float, default=None)
     p.add_argument("--batch-size", type=int, default=None)
     p.add_argument("--eval-every", type=int, default=None)
+    p.add_argument("--log-every", type=int, default=0, help="progress log interval; 0 disables")
     p.add_argument("--eval-stride", type=int, default=None)
     p.add_argument("--denoise-windows", type=int, default=None)
     p.add_argument("--timing-warmup", type=int, default=None)
@@ -284,6 +285,7 @@ def main(argv: list[str] | None = None) -> None:
         "block_size": cfg.block_size,
         "lr": lr,
         "eval_every": eval_every,
+        "log_every": args.log_every,
         "eval_stride": eval_stride,
         "denoise_windows": denoise_windows,
         "timing_warmup": timing_warmup,
@@ -384,6 +386,17 @@ def main(argv: list[str] | None = None) -> None:
 
         is_final = step == steps
         if not (step % eval_every == 0 or is_final):
+            if args.log_every and step % args.log_every == 0:
+                avg_loss = loss_sum / max(loss_count, 1)
+                avg_step_s = elapsed_step_s / step
+                tok_s = step * batch_size * cfg.block_size / avg_step_s
+                eta_min = (steps - step) * avg_step_s / 60
+                print(
+                    f"[{args.arch}] step {step}/{steps} loss={avg_loss:.4f} "
+                    f"step_ms={1000 * avg_step_s:.1f} tok/s={tok_s:.0f} "
+                    f"eta={eta_min:.1f}m",
+                    flush=True,
+                )
             continue
 
         eval_t0 = time.perf_counter()
