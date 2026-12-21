@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-labelledby="title desc">
+  <title id="title">Confidence-threshold denoising with a fixed prompt</title>
+  <desc id="desc">A schematic denoising trace for the prompt "to be or " followed by nine masked characters that should become "not to be". The prompt tiles stay blue and unchanged in every row. At the start all nine continuation positions are masks. On pass one, four high-confidence positions become characters and five masks remain. On pass two, four more positions are filled and one mask remains. On pass three, the last position is filled. Blue tiles are the clamped prompt, amber dashed tiles are masks, green tiles were filled on the current pass, and teal tiles were filled on earlier passes. The numbers are illustrative, not output from a trained model.</desc>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #334155; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .step { font-size: 14.5px; font-weight: 700; fill: #334155; }
+      .meta { font-size: 12.5px; fill: #64748b; }
+      .token { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; font-weight: 700; }
+      .legend { font-size: 12.5px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="478" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="32" y="36" class="caps">REVERSE THE CORRUPTION, A FEW CHARACTERS AT A TIME</text>
+  <text x="32" y="62" class="subtitle">The prompt is clamped. Each pass predicts all masks, then commits only the confident ones.</text>
+
+  <!-- Row 0: start -->
+  <text x="32" y="117" class="step">start</text>
+  <text x="32" y="135" class="meta">9 masks</text>
+  <g>
+    <rect x="182" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="223" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="264" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="305" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="346" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="387" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="428" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="469" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="510" y="102" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="551" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="592" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="633" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="674" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="715" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="756" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="797" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="838" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="879" y="102" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="200" y="126" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="241" y="126" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="282" y="126" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="323" y="126" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="364" y="126" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="405" y="126" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="446" y="126" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="487" y="126" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+    <text x="528" y="126" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="569" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="610" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="651" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="692" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="733" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="774" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="815" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="856" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="897" y="126" class="token" fill="#b45309" text-anchor="middle">_</text>
+  </g>
+
+  <!-- Row 1: pass 1 -->
+  <text x="32" y="195" class="step">pass 1</text>
+  <text x="32" y="213" class="meta">5 masks left</text>
+  <g>
+    <rect x="182" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="223" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="264" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="305" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="346" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="387" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="428" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="469" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="510" y="180" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="551" y="180" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="592" y="180" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="633" y="180" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="674" y="180" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="715" y="180" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="756" y="180" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="797" y="180" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="838" y="180" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="879" y="180" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="200" y="204" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="241" y="204" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="282" y="204" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="323" y="204" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="364" y="204" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="405" y="204" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="446" y="204" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="487" y="204" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+    <text x="528" y="204" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="569" y="204" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="610" y="204" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="651" y="204" class="token" fill="#166534" text-anchor="middle">t</text>
+    <text x="692" y="204" class="token" fill="#166534" text-anchor="middle">·</text>
+    <text x="733" y="204" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="774" y="204" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="815" y="204" class="token" fill="#166534" text-anchor="middle">·</text>
+    <text x="856" y="204" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="897" y="204" class="token" fill="#166534" text-anchor="middle">e</text>
+  </g>
+
+  <!-- Row 2: pass 2 -->
+  <text x="32" y="273" class="step">pass 2</text>
+  <text x="32" y="291" class="meta">1 mask left</text>
+  <g>
+    <rect x="182" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="223" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="264" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="305" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="346" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="387" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="428" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="469" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="510" y="258" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="551" y="258" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="592" y="258" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="633" y="258" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="674" y="258" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="715" y="258" width="36" height="36" rx="7" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="756" y="258" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="797" y="258" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="838" y="258" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="879" y="258" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <text x="200" y="282" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="241" y="282" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="282" y="282" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="323" y="282" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="364" y="282" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="405" y="282" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="446" y="282" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="487" y="282" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+    <text x="528" y="282" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="569" y="282" class="token" fill="#166534" text-anchor="middle">n</text>
+    <text x="610" y="282" class="token" fill="#166534" text-anchor="middle">o</text>
+    <text x="651" y="282" class="token" fill="#0f766e" text-anchor="middle">t</text>
+    <text x="692" y="282" class="token" fill="#0f766e" text-anchor="middle">·</text>
+    <text x="733" y="282" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="774" y="282" class="token" fill="#166534" text-anchor="middle">o</text>
+    <text x="815" y="282" class="token" fill="#0f766e" text-anchor="middle">·</text>
+    <text x="856" y="282" class="token" fill="#166534" text-anchor="middle">b</text>
+    <text x="897" y="282" class="token" fill="#0f766e" text-anchor="middle">e</text>
+  </g>
+
+  <!-- Row 3: pass 3 -->
+  <text x="32" y="351" class="step">pass 3</text>
+  <text x="32" y="369" class="meta">0 masks</text>
+  <g>
+    <rect x="182" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="223" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="264" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="305" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="346" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="387" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="428" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="469" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="510" y="336" width="36" height="36" rx="7" fill="#dbeafe"/>
+    <rect x="551" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="592" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="633" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="674" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="715" y="336" width="36" height="36" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="756" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="797" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="838" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <rect x="879" y="336" width="36" height="36" rx="7" fill="#ccfbf1"/>
+    <text x="200" y="360" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="241" y="360" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="282" y="360" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="323" y="360" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="364" y="360" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="405" y="360" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="446" y="360" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="487" y="360" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+    <text x="528" y="360" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="569" y="360" class="token" fill="#0f766e" text-anchor="middle">n</text>
+    <text x="610" y="360" class="token" fill="#0f766e" text-anchor="middle">o</text>
+    <text x="651" y="360" class="token" fill="#0f766e" text-anchor="middle">t</text>
+    <text x="692" y="360" class="token" fill="#0f766e" text-anchor="middle">·</text>
+    <text x="733" y="360" class="token" fill="#166534" text-anchor="middle">t</text>
+    <text x="774" y="360" class="token" fill="#0f766e" text-anchor="middle">o</text>
+    <text x="815" y="360" class="token" fill="#0f766e" text-anchor="middle">·</text>
+    <text x="856" y="360" class="token" fill="#0f766e" text-anchor="middle">b</text>
+    <text x="897" y="360" class="token" fill="#0f766e" text-anchor="middle">e</text>
+  </g>
+
+  <!-- Legend -->
+  <g>
+    <rect x="32" y="393" width="14" height="14" rx="3" fill="#dbeafe"/>
+    <text x="53" y="405" class="legend">prompt (fixed)</text>
+    <rect x="166" y="393" width="14" height="14" rx="3" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="187" y="405" class="legend">filled this pass</text>
+    <rect x="300" y="393" width="14" height="14" rx="3" fill="#ccfbf1"/>
+    <text x="321" y="405" class="legend">filled earlier</text>
+    <rect x="423" y="393" width="14" height="14" rx="3" fill="#fffbeb" stroke="#d97706" stroke-dasharray="3 2"/>
+    <text x="444" y="405" class="legend">still masked</text>
+  </g>
+
+  <rect x="28" y="420" width="904" height="42" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="46" y="446" class="legend" fill="#1e3a8a">If no position crosses the confidence threshold, the sampler commits at least the single most confident one.</text>
+</svg>
