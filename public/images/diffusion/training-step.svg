@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">One masked-diffusion training step</title>
+  <desc id="desc">Three panels. First, pick a mask rate t and replace characters in the clean block "to be or" with mask tokens. Second, a bidirectional transformer reads the corrupted block and predicts every position using all visible characters on both sides. Third, compare predictions with the clean block only at the masked positions: the three masked characters contribute to the loss, while unmasked characters serve only as context.</desc>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #334155; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .panel-title { font-size: 15px; font-weight: 700; letter-spacing: 0.4px; }
+      .small { font-size: 13px; fill: #475569; }
+      .meta { font-size: 12.5px; fill: #64748b; }
+      .label { font-size: 13.5px; font-weight: 700; fill: #334155; }
+      .token { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 17px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="378" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="32" y="36" class="caps">MASKED DIFFUSION: ONE TRAINING STEP</text>
+  <text x="32" y="62" class="subtitle">Learn to recover clean characters from a corrupted block. Only the masked positions are targets.</text>
+
+  <!-- Panel 1 -->
+  <rect x="28" y="90" width="280" height="260" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="48" y="122" class="panel-title" fill="#b45309">1 · CORRUPT</text>
+  <text x="48" y="145" class="small">Sample t, then mask each</text>
+  <text x="48" y="162" class="small">character with probability t.</text>
+
+  <text x="48" y="188" class="label">clean</text>
+  <g>
+    <rect x="48" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="75" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="102" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="129" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="156" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="183" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="210" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <rect x="237" y="197" width="24" height="30" rx="6" fill="#e2e8f0"/>
+    <text x="60" y="218" class="token" fill="#334155" text-anchor="middle">t</text>
+    <text x="87" y="218" class="token" fill="#334155" text-anchor="middle">o</text>
+    <text x="114" y="218" class="token" fill="#334155" text-anchor="middle">·</text>
+    <text x="141" y="218" class="token" fill="#334155" text-anchor="middle">b</text>
+    <text x="168" y="218" class="token" fill="#334155" text-anchor="middle">e</text>
+    <text x="195" y="218" class="token" fill="#334155" text-anchor="middle">·</text>
+    <text x="222" y="218" class="token" fill="#334155" text-anchor="middle">o</text>
+    <text x="249" y="218" class="token" fill="#334155" text-anchor="middle">r</text>
+  </g>
+
+  <line x1="150" y1="234" x2="150" y2="258" stroke="#b45309" stroke-width="2"/>
+  <path d="M144 254 L150 262 L156 254" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="164" y="252" class="meta">t = 0.4</text>
+
+  <text x="48" y="281" class="label">corrupted input</text>
+  <g>
+    <rect x="48" y="290" width="24" height="32" rx="6" fill="#dbeafe"/>
+    <rect x="75" y="290" width="24" height="32" rx="6" fill="#dbeafe"/>
+    <rect x="102" y="290" width="24" height="32" rx="6" fill="#fffbeb" stroke="#d97706" stroke-dasharray="3 2"/>
+    <rect x="129" y="290" width="24" height="32" rx="6" fill="#dbeafe"/>
+    <rect x="156" y="290" width="24" height="32" rx="6" fill="#dbeafe"/>
+    <rect x="183" y="290" width="24" height="32" rx="6" fill="#fffbeb" stroke="#d97706" stroke-dasharray="3 2"/>
+    <rect x="210" y="290" width="24" height="32" rx="6" fill="#fffbeb" stroke="#d97706" stroke-dasharray="3 2"/>
+    <rect x="237" y="290" width="24" height="32" rx="6" fill="#dbeafe"/>
+    <text x="60" y="312" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="87" y="312" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="114" y="312" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="141" y="312" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="168" y="312" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="195" y="312" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="222" y="312" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="249" y="312" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+  </g>
+  <text x="48" y="341" class="meta">blue = visible context · amber = mask</text>
+
+  <!-- Panel 2 -->
+  <rect x="340" y="90" width="280" height="260" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="360" y="122" class="panel-title" fill="#1d4ed8">2 · PREDICT</text>
+  <text x="360" y="146" class="small">One pass through the whole block.</text>
+
+  <rect x="360" y="174" width="238" height="88" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="479" y="208" font-size="16" font-weight="700" fill="#1e3a8a" text-anchor="middle">Bidirectional transformer</text>
+  <text x="479" y="234" class="small" text-anchor="middle">every position sees both sides</text>
+
+  <g fill="none" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round">
+    <path d="M414 286 h58 M420 280 l-6 6 6 6"/>
+    <path d="M466 286 h-48 M472 280 l6 6 -6 6"/>
+  </g>
+  <text x="360" y="322" class="meta">A masked slot reads both sides.</text>
+  <text x="360" y="340" class="meta">Output: a distribution per position.</text>
+
+  <!-- Panel 3 -->
+  <rect x="652" y="90" width="280" height="260" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="672" y="122" class="panel-title" fill="#0f766e">3 · SCORE MASKED ONLY</text>
+  <text x="672" y="145" class="small">Compare predictions with the</text>
+  <text x="672" y="162" class="small">clean block.</text>
+
+  <g>
+    <rect x="672" y="186" width="24" height="32" rx="6" fill="#f1f5f9"/>
+    <rect x="699" y="186" width="24" height="32" rx="6" fill="#f1f5f9"/>
+    <rect x="726" y="186" width="24" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <rect x="753" y="186" width="24" height="32" rx="6" fill="#f1f5f9"/>
+    <rect x="780" y="186" width="24" height="32" rx="6" fill="#f1f5f9"/>
+    <rect x="807" y="186" width="24" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <rect x="834" y="186" width="24" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <rect x="861" y="186" width="24" height="32" rx="6" fill="#f1f5f9"/>
+    <text x="684" y="208" class="token" fill="#64748b" text-anchor="middle">t</text>
+    <text x="711" y="208" class="token" fill="#64748b" text-anchor="middle">o</text>
+    <text x="738" y="208" class="token" fill="#92400e" text-anchor="middle">·</text>
+    <text x="765" y="208" class="token" fill="#64748b" text-anchor="middle">b</text>
+    <text x="792" y="208" class="token" fill="#64748b" text-anchor="middle">e</text>
+    <text x="819" y="208" class="token" fill="#92400e" text-anchor="middle">·</text>
+    <text x="846" y="208" class="token" fill="#92400e" text-anchor="middle">o</text>
+    <text x="873" y="208" class="token" fill="#64748b" text-anchor="middle">r</text>
+  </g>
+  <g fill="#b45309" font-size="12.5" font-weight="700" text-anchor="middle">
+    <text x="738" y="238">loss</text>
+    <text x="819" y="238">loss</text>
+    <text x="846" y="238">loss</text>
+  </g>
+  <text x="672" y="270" class="small">Unmasked positions are context,</text>
+  <text x="672" y="287" class="small">not loss targets.</text>
+  <rect x="672" y="300" width="238" height="34" rx="8" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="791" y="322" class="meta" fill="#115e59" text-anchor="middle">loss = mean CE on the 3 masks</text>
+
+  <!-- Arrows between panels -->
+  <g fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M312 220 h16 M322 214 l6 6 -6 6"/>
+    <path d="M624 220 h16 M634 214 l6 6 -6 6"/>
+  </g>
+</svg>

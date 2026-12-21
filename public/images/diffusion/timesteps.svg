@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-labelledby="title desc">
+  <title id="title">Mask rate as a diffusion timestep</title>
+  <desc id="desc">The same twelve-character block "to be or not" corrupted at three mask rates. At t equals 0.25 about three characters are replaced by masks, at t equals 0.5 six are masked, and at t equals 0.75 nine are masked. In this training recipe one mask rate is drawn per sequence, and the transformer is not explicitly given t; it infers the corruption level from the visible mask pattern. Larger diffusion models often pass a timestep embedding so the network knows the noise level directly.</desc>
+  <defs>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .caps { font-size: 15px; font-weight: 700; letter-spacing: 1.8px; fill: #334155; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .rate { font-size: 19px; font-weight: 700; fill: #1e293b; }
+      .small { font-size: 13px; fill: #475569; }
+      .meta { font-size: 12.5px; fill: #64748b; }
+      .token { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 19px; font-weight: 700; }
+      .callout-title { font-size: 14px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="448" rx="20" fill="#f8fafc" stroke="#dbe4ef"/>
+  <text x="32" y="36" class="caps">A TIMESTEP CAN BE A MASK RATE</text>
+  <text x="32" y="62" class="subtitle">One sequence-level value t controls how much of the clean block is hidden.</text>
+
+  <!-- Row 1: t = 0.25 -->
+  <text x="32" y="127" class="rate">t = 0.25</text>
+  <text x="32" y="148" class="small">3 of 12 characters masked</text>
+  <g>
+    <rect x="260" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="308" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="356" y="112" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="404" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="452" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="500" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="548" y="112" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="596" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="644" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="692" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="740" y="112" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="788" y="112" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <text x="282" y="139" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="330" y="139" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="378" y="139" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="426" y="139" class="token" fill="#1d4ed8" text-anchor="middle">b</text>
+    <text x="474" y="139" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="522" y="139" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="570" y="139" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="618" y="139" class="token" fill="#1d4ed8" text-anchor="middle">r</text>
+    <text x="666" y="139" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="714" y="139" class="token" fill="#1d4ed8" text-anchor="middle">n</text>
+    <text x="762" y="139" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="810" y="139" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+  </g>
+
+  <!-- Row 2: t = 0.50 -->
+  <text x="32" y="202" class="rate">t = 0.50</text>
+  <text x="32" y="223" class="small">6 of 12 characters masked</text>
+  <g>
+    <rect x="260" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="308" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="356" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="404" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="452" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="500" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="548" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="596" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="644" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="692" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="740" y="187" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="788" y="187" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="282" y="214" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="330" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="378" y="214" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="426" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="474" y="214" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="522" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="570" y="214" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="618" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="666" y="214" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="714" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="762" y="214" class="token" fill="#1d4ed8" text-anchor="middle">o</text>
+    <text x="810" y="214" class="token" fill="#b45309" text-anchor="middle">_</text>
+  </g>
+
+  <!-- Row 3: t = 0.75 -->
+  <text x="32" y="277" class="rate">t = 0.75</text>
+  <text x="32" y="298" class="small">9 of 12 characters masked</text>
+  <g>
+    <rect x="260" y="262" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="308" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="356" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="404" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="452" y="262" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="500" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="548" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="596" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="644" y="262" width="44" height="42" rx="8" fill="#dbeafe"/>
+    <rect x="692" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="740" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <rect x="788" y="262" width="44" height="42" rx="8" fill="#fffbeb" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="282" y="289" class="token" fill="#1d4ed8" text-anchor="middle">t</text>
+    <text x="330" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="378" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="426" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="474" y="289" class="token" fill="#1d4ed8" text-anchor="middle">e</text>
+    <text x="522" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="570" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="618" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="666" y="289" class="token" fill="#1d4ed8" text-anchor="middle">·</text>
+    <text x="714" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="762" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+    <text x="810" y="289" class="token" fill="#b45309" text-anchor="middle">_</text>
+  </g>
+
+  <!-- Callouts -->
+  <rect x="28" y="338" width="442" height="92" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="46" y="366" class="callout-title" fill="#334155">What t means here</text>
+  <text x="46" y="390" class="small">One t is sampled uniformly from [0, 1] for each training sequence.</text>
+  <text x="46" y="411" class="small">Characters are then masked independently with probability t.</text>
+
+  <rect x="490" y="338" width="442" height="92" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2"/>
+  <text x="508" y="366" class="callout-title" fill="#1e3a8a">What t does not do in this model</text>
+  <text x="508" y="390" class="small">t is not passed to the transformer; the mask</text>
+  <text x="508" y="411" class="small">pattern is the cue. Other models often pass t.</text>
+</svg>
