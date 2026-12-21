@@ -1,8 +1,8 @@
 """Notebook helpers for editable AR/diffusion model cells and experiment runs.
 
-The notebook only defines the arm-specific ``compute_loss`` methods. This module
-saves those cells, assembles them into an importable override model, launches
-training, and reports results.
+The notebook defines the arm-specific ``compute_loss`` methods and diffusion
+mask function. This module saves those cells, assembles and verifies them into
+an importable override model, launches training, and reports results.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import hashlib
 import importlib
 import importlib.util
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -80,7 +81,6 @@ class NotebookLab:
         self.model = None
         self.model_file = None
         self.out = None
-        self.smoke_out = None
 
         device_name = (
             torch.cuda.get_device_name(0) if self.device.type == "cuda" else "CPU"
@@ -105,19 +105,20 @@ class NotebookLab:
         for name in parts:
             path = self.parts_dir / f"{name}.py"
             if not path.exists():
-                raise RuntimeError(f"Run the {name} model cell first.")
+                raise RuntimeError(
+                    f"Missing saved model part {name!r}. Run the editable model cell first."
+                )
             fragments.append(path.read_text().rstrip())
         return _MODEL_HEADER + "\n" + "\n\n\n".join(fragments) + _MODEL_FOOTER
 
-    def assemble_model(self, parts=("gpt", "diffusion")):
-        """Write and load ``notebook_model.py`` from saved model cells."""
+    def assemble_model(self, parts=("model",)):
+        """Write, load, and verify ``notebook_model.py`` from saved model cells."""
         self.model = None
         self.model_file = self.results_root / "notebook_model.py"
         self.model_file.write_text(self._model_source(parts))
 
         digest = hashlib.sha256(self.model_file.read_bytes()).hexdigest()[:8]
         self.out = self.results_root / f"model-{digest}"
-        self.smoke_out = self.out / "smoke"
         self.out.mkdir(parents=True, exist_ok=True)
 
         spec = importlib.util.spec_from_file_location("notebook_model", self.model_file)
@@ -132,6 +133,7 @@ class NotebookLab:
             importlib.reload(sys.modules["sampling"])
 
         print(f"model: {digest} | output: {self.out}")
+        self._verify_model(module)
         return module
 
     def _require_model(self):
@@ -139,16 +141,14 @@ class NotebookLab:
             raise RuntimeError("Run lab.assemble_model() after editing model cells.")
         return self.model
 
-    def verify_model(self):
-        """Check split integrity, shared initialization, and parameter counts."""
-        module = self._require_model()
+    def _verify_model(self, module):
+        """Check split integrity, shared initialization, parameters, and mask hook."""
         import data
         import flops
         import train
 
         d = data.load_data(data.ensure_data())
-        full_cfg = train.PRESETS["full"]
-        cfg = module.ModelConfig(vocab_size=d.vocab_size, **full_cfg["model"])
+        cfg = module.ModelConfig(vocab_size=d.vocab_size, **train.CONFIG["model"])
         ar = module.build_model(cfg, "ar", seed=0)
         diff = module.build_model(cfg, "diffusion", seed=0)
 
@@ -162,19 +162,37 @@ class NotebookLab:
         assert d.train.numel() + d.val.numel() + d.test.numel() == d.total_chars
         assert int((d.train == d.mask_token_id).sum()) == 0
 
+        mask_fn = getattr(module, "sample_diffusion_mask", None)
+        if not callable(mask_fn):
+            raise RuntimeError(
+                "editable model cell must define sample_diffusion_mask"
+            )
+        mask_gen = torch.Generator(device="cpu").manual_seed(0)
+        mask = mask_fn(8, 32, mask_gen, torch.device("cpu"))
+        if (
+            not isinstance(mask, torch.Tensor)
+            or mask.shape != (8, 32)
+            or mask.dtype != torch.bool
+        ):
+            raise RuntimeError(
+                "sample_diffusion_mask must return a boolean tensor of shape "
+                "(batch_size, block_size)"
+            )
+
         print("vocab:", d.vocab_size, "| params:", f"{module.count_parameters(ar):,}")
         for arch in ARCHS:
-            f = flops.train_flops_per_step(cfg, full_cfg["batch_size"], arch)
+            f = flops.train_flops_per_step(cfg, train.CONFIG["batch_size"], arch)
             print(f"FLOPs per step ({arch}): {f / 1e12:.3f} x 10^12")
+        print(f"sample mask density: {100 * mask.float().mean().item():.1f}%")
 
-    def _launch(self, preset, steps, seeds, out, skip_done):
+    def _launch(self, steps, seeds, out, skip_done):
         self._require_model()
         cmd = [
             sys.executable,
             str(self.exp_dir / "launch.py"),
             "--model-file", str(self.model_file),
-            "--gpu", "0" if self.device.type == "cuda" else "-1",
-            "--preset", preset,
+            "--gpu", str(0 if self.device.index is None else self.device.index)
+            if self.device.type == "cuda" else "-1",
             "--seeds", ",".join(str(seed) for seed in seeds),
             "--out", str(out),
             "--precision", self.precision,
@@ -186,20 +204,52 @@ class NotebookLab:
             cmd += ["--peak-tflops", str(self.peak_tflops)]
         if skip_done:
             cmd.append("--skip-done")
-        subprocess.run(cmd, check=True)
 
-    def run_smoke(self):
-        self._launch("smoke", None, [0], self.smoke_out, skip_done=False)
+        # Pipe child output through Python so it renders in Jupyter/Colab cell
+        # output (a child inheriting stdout would bypass IPython's OutStream).
+        env = dict(os.environ)
+        env["PYTHONUNBUFFERED"] = "1"
+        print("$", " ".join(str(part) for part in cmd), flush=True)
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            env=env,
+        )
+        assert proc.stdout is not None
+        for line in iter(proc.stdout.readline, ""):
+            print(line, end="", flush=True)
+        code = proc.wait()
+        if code != 0:
+            raise subprocess.CalledProcessError(code, cmd)
 
-    def run_full(self):
-        if not torch.cuda.is_available():
-            raise RuntimeError(
-                "No CUDA GPU detected. In Colab choose Runtime > Change runtime type > "
-                "T4 GPU, then Runtime > Restart session and Run all cells. "
-                f"(torch {torch.__version__}, CUDA {torch.version.cuda})"
-            )
-        self.device = torch.device("cuda:0")
-        self._launch("full", self.steps, self.seeds, self.out, skip_done=True)
+    def run(self, steps=None, device=torch.device("cpu")):
+        """Train both arms on ``device``; ``steps`` defaults to ``self.steps``."""
+        device = torch.device(device)
+        if device.type == "cuda":
+            if not torch.cuda.is_available():
+                raise RuntimeError(
+                    "No CUDA GPU detected. In Colab choose Runtime > Change runtime type > "
+                    "T4 GPU, then Runtime > Restart session and Run all cells. "
+                    f"(torch {torch.__version__}, CUDA {torch.version.cuda})"
+                )
+            index = 0 if device.index is None else device.index
+            self.device = torch.device(f"cuda:{index}")
+        elif device.type == "cpu":
+            self.device = device
+        else:
+            raise ValueError(f"unsupported device: {device}")
+
+        self._launch(
+            self.steps if steps is None else int(steps),
+            self.seeds,
+            self.out,
+            skip_done=True,
+        )
 
     def _read_json(self, path):
         return json.loads(path.read_text()) if path.exists() else None

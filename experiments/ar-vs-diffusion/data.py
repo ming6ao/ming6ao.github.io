@@ -117,6 +117,7 @@ def sample_train_batch(
     data_gen: torch.Generator,
     noise_gen: torch.Generator | None,
     device: torch.device,
+    mask_fn=None,
 ):
     """Sample one paired training batch.
 
@@ -138,8 +139,21 @@ def sample_train_batch(
         raise ValueError(f"unknown arch: {arch}")
     if noise_gen is None:
         raise ValueError("diffusion sampling requires a noise generator")
-    mask_probs = torch.rand(batch_size, 1, generator=noise_gen, device=device)
-    mask = torch.rand(batch_size, block_size, generator=noise_gen, device=device) < mask_probs
+    if mask_fn is None:
+        import model as model_module
+
+        mask_fn = model_module.sample_diffusion_mask
+    mask = mask_fn(batch_size, block_size, noise_gen, device)
+    if (
+        not isinstance(mask, torch.Tensor)
+        or mask.shape != (batch_size, block_size)
+        or mask.dtype != torch.bool
+    ):
+        raise ValueError(
+            "sample_diffusion_mask must return a boolean tensor of shape "
+            f"({batch_size}, {block_size})"
+        )
+    mask = mask.to(device=device)
     x_noised = x.to(device).clone()
     x_noised[mask] = data.mask_token_id
     return x_noised, x.to(device), mask
