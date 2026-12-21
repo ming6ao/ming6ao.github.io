@@ -32,7 +32,9 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 
 | File | Purpose |
 | --- | --- |
-| `model.py` | Shared tiny-diffusion backbone with `GPT` and `Diffusion` subclasses |
+| `model_core.py` | Shared transformer backbone, configuration, and model factories |
+| `model.py` | Default `GPT` and `Diffusion` arms built on `model_core.py` |
+| `lab.py` | Notebook helpers: save model cells, assemble/run, results, samples |
 | `model_loader.py` | Optional override that installs an edited model module for a worker |
 | `data.py` | Tiny Shakespeare download, checksum, tokenizer, splits, fixed windows |
 | `evaluate.py` | Common next-character accuracy and diffusion denoising accuracy |
@@ -49,15 +51,16 @@ clones this repository through `notebooks/_colab_setup.py`, downloads the
 Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
 plots.
 
-The shared backbone and the `GPT` and `Diffusion` definitions are editable
-notebook cells. Running those cells saves their source, and the next cell
-assembles it into `notebook_model.py` and loads it. Smoke and full training
-workers receive that file through `launch.py --model-file`, so edits change the
+The notebook shows only the editable `GPT` and `Diffusion` loss definitions.
+The shared backbone lives in `model_core.py`, and `lab.py` handles saving the
+model cells, assembling them into `notebook_model.py`, launching training,
+plotting results, and loading samples. Smoke and full training workers receive
+the assembled file through `launch.py --model-file`, so edits change the
 training run. Each assembled model hash gets its own `model-<hash>/` output
 directory, with smoke results under `model-<hash>/smoke/`; editing the model
-therefore does not reuse old full runs. Within one model hash, a smoke cell
-first runs both arms with the small 60-step preset, then the next cell trains
-both full arms for 2,000 steps each.
+therefore does not reuse old full runs. A smoke cell first runs both arms with
+the small 60-step preset, then the next cell trains both full arms for 2,000
+steps each.
 
 ## Local checks
 
