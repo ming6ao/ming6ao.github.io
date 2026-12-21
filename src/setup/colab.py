@@ -1,7 +1,8 @@
 """Shared setup helpers for the companion notebooks.
 
-The module uses only the Python standard library so a notebook can load it
-before it installs or imports any other package.
+The package uses only the Python standard library so a notebook can import it
+before installing or importing any other package. Experiment modules such as
+``torch`` and ``NotebookLab`` are imported lazily when needed.
 """
 
 from __future__ import annotations
@@ -77,20 +78,11 @@ def open_notebook_lab(
     experiment_dir: str,
     *,
     seeds=(0,),
-    precision: str = "auto",
     **lab_kwargs,
 ):
-    """Set up an experiment's paths and return its ``NotebookLab`` instance.
-
-    Other companion notebooks can reuse this after loading ``_colab_setup.py``.
-    """
+    """Set up an experiment's paths and return its ``NotebookLab`` instance."""
     relative = experiment_dir.strip("/\\")
     repo = setup_notebook("notebooks", relative)
     from lab import NotebookLab
 
-    return NotebookLab(
-        repo / relative,
-        seeds=seeds,
-        precision=precision,
-        **lab_kwargs,
-    )
+    return NotebookLab(repo / relative, seeds=seeds, **lab_kwargs)

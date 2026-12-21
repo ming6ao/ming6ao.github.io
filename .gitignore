@@ -32,6 +32,8 @@ compose.override.yaml
 # python
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
 
 # experiment outputs
 experiments/ar-vs-diffusion/results*/

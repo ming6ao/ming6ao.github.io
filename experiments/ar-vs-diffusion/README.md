@@ -47,26 +47,27 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 ## Colab notebook
 
 Open `notebooks/ar-vs-diffusion-colab.ipynb` in Colab with a GPU runtime. It
-clones this repository through `notebooks/_colab_setup.py`, downloads the
-Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
-plots.
+installs the `colab-setup` package from this repository, sparse-clones the
+experiment files, downloads the Tiny Shakespeare release asset (SHA-256
+checked), and prints result tables and plots.
 
-The notebook's first code cell loads the shared `notebooks/_colab_setup.py`
-helper and calls `open_notebook_lab("experiments/ar-vs-diffusion", ...)`, so
-the repository path, sparse checkout, import paths, and `NotebookLab` setup are
-reusable from other companion notebooks.
+The shared notebook setup helpers live under `src/setup/` in the `colab-setup`
+package. The first code cell imports `open_notebook_lab` from `setup` after
+installing the package; local development can instead run `pip install -e .`
+once and skip the install line.
 
-The notebook has one editable cell defining the `GPT` and `Diffusion` losses and
-`sample_diffusion_mask`, which chooses the boolean mask positions replaced by the
-mask token during diffusion training. The shared backbone lives in
+The notebook's model-definitions cell defines the `GPT` and `Diffusion` losses
+and `sample_diffusion_mask`, which chooses the boolean mask positions replaced
+by the mask token during diffusion training. The shared backbone lives in
 `transformer.py`; its `Transformer` contract documents the `causal` flag and
-`compute_loss(self, logits, targets, mask=None)` return values. A diffusion
-subclass receives the mask produced by
+`compute_loss(self, logits, targets, mask=None)` return values. The contract
+and the `sample_diffusion_mask` call flow are also documented inline in typed
+docstrings and comments in the editable code cell. A diffusion subclass
+receives the mask produced by
 `sample_diffusion_mask(batch_size, block_size, generator, device)`, a boolean
 `(batch_size, block_size)` tensor, and must average cross-entropy over `True`
 positions; AR receives `mask=None` and applies next-character cross-entropy
-everywhere. The notebook markdown repeats this contract and the
-`sample_diffusion_mask` call flow.
+everywhere.
 
 `lab.py` handles saving the model cell, assembling and verifying
 `notebook_model.py`, launching training, plotting results, and loading samples.
