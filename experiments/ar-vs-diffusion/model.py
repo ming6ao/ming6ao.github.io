@@ -164,12 +164,6 @@ class Transformer(nn.Module):
         x = norm(x)
         return self.lm_head(x)  # (B, T, V); computed at every position
 
-
-class GPT(Transformer):
-    """Causal language model: next-character cross-entropy at every position."""
-
-    causal = True
-
     def forward(
         self,
         idx: torch.Tensor,
@@ -179,9 +173,16 @@ class GPT(Transformer):
         logits = self.forward_logits(idx)
         if targets is None:
             return logits, None
-        # Upstream gpt.py has no mask token. The shared vocabulary adds one
-        # reserved row, so block it from the softmax to keep AR identical to
-        # the 65-character model.
+        return self.compute_loss(logits, targets, mask)
+
+
+class GPT(Transformer):
+    """Causal language model: next-character cross-entropy at every position."""
+
+    causal = True
+
+    def compute_loss(self, logits, targets, mask=None):
+        # Block the reserved mask row so AR matches the 65-character model.
         logits = block_mask_token(logits, self.mask_token_id)
         loss = F.cross_entropy(
             logits.reshape(-1, logits.shape[-1]), targets.reshape(-1)
@@ -192,15 +193,7 @@ class GPT(Transformer):
 class Diffusion(Transformer):
     """Bidirectional masked-token model: cross-entropy on masked positions."""
 
-    def forward(
-        self,
-        idx: torch.Tensor,
-        targets: torch.Tensor | None = None,
-        mask: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        logits = self.forward_logits(idx)
-        if targets is None:
-            return logits, None
+    def compute_loss(self, logits, targets, mask=None):
         if mask is None:
             raise ValueError("diffusion loss requires a mask")
         per_token = F.cross_entropy(
@@ -208,9 +201,8 @@ class Diffusion(Transformer):
             targets.reshape(-1),
             reduction="none",
         )
-        # Upstream loss: mean CE over all masked tokens in the batch.
-        mask_flat = mask.reshape(-1)
-        loss = (per_token * mask_flat).sum() / mask_flat.sum().clamp(min=1)
+        mask = mask.reshape(-1)
+        loss = (per_token * mask).sum() / mask.sum().clamp(min=1)
         return logits, loss
 
 
