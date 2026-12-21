@@ -32,8 +32,8 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 
 | File | Purpose |
 | --- | --- |
-| `model_core.py` | Shared transformer backbone, configuration, and model factories |
-| `model.py` | Default `GPT` and `Diffusion` arms built on `model_core.py` |
+| `transformer.py` | Shared transformer backbone, configuration, and model factories |
+| `model.py` | Default `GPT` and `Diffusion` arms built on `transformer.py` |
 | `lab.py` | Notebook helpers: save model cells, assemble/run, results, samples |
 | `model_loader.py` | Optional override that installs an edited model module for a worker |
 | `data.py` | Tiny Shakespeare download, checksum, tokenizer, splits, fixed windows |
@@ -52,7 +52,7 @@ Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
 plots.
 
 The notebook shows only the editable `GPT` and `Diffusion` loss definitions.
-The shared backbone lives in `model_core.py`, and `lab.py` handles saving the
+The shared backbone lives in `transformer.py`, and `lab.py` handles saving the
 model cells, assembling them into `notebook_model.py`, launching training,
 plotting results, and loading samples. Smoke and full training workers receive
 the assembled file through `launch.py --model-file`, so edits change the

@@ -1,6 +1,6 @@
 """Default autoregressive and diffusion arms of the shared transformer.
 
-The backbone lives in ``model_core.py``. Each arm only chooses attention
+The backbone lives in ``transformer.py``. Each arm only chooses attention
 causality and how the loss is computed.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 import torch
 from torch.nn import functional as F
 
-from model_core import (
+from transformer import (
     ModelConfig,
     Transformer,
     block_mask_token,

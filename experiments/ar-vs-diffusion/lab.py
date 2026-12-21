@@ -27,7 +27,7 @@ _MODEL_HEADER = """# Generated from editable notebook cells.
 from __future__ import annotations
 
 import torch
-from model_core import (
+from transformer import (
     ModelConfig,
     Transformer,
     block_mask_token,
