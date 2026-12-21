@@ -51,17 +51,34 @@ clones this repository through `notebooks/_colab_setup.py`, downloads the
 Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
 plots.
 
+The notebook's first code cell loads the shared `notebooks/_colab_setup.py`
+helper and calls `open_notebook_lab("experiments/ar-vs-diffusion", ...)`, so
+the repository path, sparse checkout, import paths, and `NotebookLab` setup are
+reusable from other companion notebooks.
+
 The notebook has one editable cell defining the `GPT` and `Diffusion` losses and
 `sample_diffusion_mask`, which chooses the boolean mask positions replaced by the
 mask token during diffusion training. The shared backbone lives in
-`transformer.py`, and `lab.py` handles saving the model cell, assembling and
-verifying `notebook_model.py`, launching training, plotting results, and loading
-samples. Training workers receive the assembled file through
-`launch.py --model-file`, so edits to losses or masking change the training run.
-Each assembled model hash gets its own `model-<hash>/` output directory, so
-editing the model does not reuse old runs. The notebook's run cell calls
-`lab.run(steps=..., device=...)` to train both arms for 2,000 steps each; pass a
-smaller `steps=` value or a different torch device to tune it.
+`transformer.py`; its `Transformer` contract documents the `causal` flag and
+`compute_loss(self, logits, targets, mask=None)` return values. A diffusion
+subclass receives the mask produced by
+`sample_diffusion_mask(batch_size, block_size, generator, device)`, a boolean
+`(batch_size, block_size)` tensor, and must average cross-entropy over `True`
+positions; AR receives `mask=None` and applies next-character cross-entropy
+everywhere. The notebook markdown repeats this contract and the
+`sample_diffusion_mask` call flow.
+
+`lab.py` handles saving the model cell, assembling and verifying
+`notebook_model.py`, launching training, plotting results, and loading samples.
+Training workers receive the assembled file through `launch.py --model-file`,
+so edits to losses or masking change the training run. Each assembled model
+hash gets its own `model-<hash>/` output directory, so editing the model does
+not reuse old runs.
+
+The notebook has two separate run cells: a commented-out 60-step quick check and
+an active 2,000-step full run. Both call `lab.run(steps=..., device=...)` to
+train both arms. Run only one of them; clear the output directory or restart
+the runtime before switching from the quick check to the full run.
 
 ## Local checks
 
