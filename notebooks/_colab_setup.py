@@ -71,3 +71,26 @@ def setup_notebook(*sparse_paths: str) -> Path:
         repo = ensure_repo(sparse_paths)
     add_notebook_paths(repo, *sparse_paths)
     return repo
+
+
+def open_notebook_lab(
+    experiment_dir: str,
+    *,
+    seeds=(0,),
+    precision: str = "auto",
+    **lab_kwargs,
+):
+    """Set up an experiment's paths and return its ``NotebookLab`` instance.
+
+    Other companion notebooks can reuse this after loading ``_colab_setup.py``.
+    """
+    relative = experiment_dir.strip("/\\")
+    repo = setup_notebook("notebooks", relative)
+    from lab import NotebookLab
+
+    return NotebookLab(
+        repo / relative,
+        seeds=seeds,
+        precision=precision,
+        **lab_kwargs,
+    )

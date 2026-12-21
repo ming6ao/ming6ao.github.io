@@ -7,6 +7,7 @@ only implement ``compute_loss`` and set ``causal``.
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 
 import torch
@@ -104,8 +105,28 @@ class Block(nn.Module):
         return x + self.mlp(norm(x))
 
 
-class Transformer(nn.Module):
-    """Shared transformer trunk; subclasses implement ``compute_loss``."""
+class Transformer(nn.Module, ABC):
+    """Shared transformer trunk for autoregressive and diffusion models.
+
+    Subclasses set :attr:`causal` and implement :meth:`compute_loss`.
+
+    Contract:
+        ``causal``: ``True`` uses causal self-attention for next-token
+            prediction; ``False`` uses full bidirectional attention for masked
+            diffusion.
+        ``forward(idx, targets=None, mask=None)``: returns ``(logits, None)``
+            when ``targets`` is omitted, otherwise returns ``(logits, loss)``
+            from :meth:`compute_loss`.
+        ``logits`` and ``targets``: ``logits`` has shape
+            ``(batch, block_size, vocab_size)``; ``targets`` has shape
+            ``(batch, block_size)`` and holds clean token ids.
+        ``mask``: optional boolean tensor of shape ``(batch, block_size)``
+            forwarded unchanged to :meth:`compute_loss`. ``True`` marks input
+            positions replaced by ``mask_token_id`` that should contribute to
+            the loss. Autoregressive training passes ``None``; masked diffusion
+            training passes the mask returned by the model module's
+            ``sample_diffusion_mask``.
+    """
 
     causal = False
 
@@ -158,12 +179,27 @@ class Transformer(nn.Module):
         targets: torch.Tensor | None = None,
         mask: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        """Return logits, and ``(logits, loss)`` when targets are provided."""
         logits = self.forward_logits(idx)
         if targets is None:
             return logits, None
         return self.compute_loss(logits, targets, mask)
 
-    def compute_loss(self, logits, targets, mask=None):
+    @abstractmethod
+    def compute_loss(
+        self,
+        logits: torch.Tensor,
+        targets: torch.Tensor,
+        mask: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return ``(logits, scalar_loss)`` for targets and optional mask.
+
+        Implementations returning mask-weighted loss must include only
+        positions where ``mask`` is ``True``. Use
+        ``block_mask_token(logits, self.mask_token_id)`` so the reserved mask
+        symbol can never be predicted. Autoregressive subclasses should expect
+        ``mask=None``; diffusion subclasses require a boolean mask.
+        """
         raise NotImplementedError
 
 
