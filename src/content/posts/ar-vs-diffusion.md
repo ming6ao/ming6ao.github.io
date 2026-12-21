@@ -97,13 +97,13 @@ That difference in supervision changes the shape of the learning problem. GPT is
 
 The implementation differences above show up in several practical places.
 
-| | Autoregressive GPT | Masked diffusion | What it means |
-| --- | --- | --- | --- |
-| Attention | Causal | Bidirectional | Diffusion can use both sides; full attention does more work per layer. |
-| Training target | Next character at every position | Clean character at masked positions only | Diffusion supervises fewer tokens per block on average but still processes the whole block. |
-| Training FLOPs per step | Baseline | About 5% more in this setup | More attention entries are active, though projections dominate the step. |
-| Sampling | One forward pass per generated character | Several passes over a block; many positions can be committed per pass | Diffusion can parallelize within a block, but pass count is variable and there is no causal KV cache. |
-| Natural strength | Fluent left-to-right continuation | Filling gaps and revising with two-sided context | The best objective depends on the task, not just on architecture. |
+|                         | Autoregressive GPT                       | Masked diffusion                                                      | What it means                                                                                         |
+| ----------------------- | ---------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Attention               | Causal                                   | Bidirectional                                                         | Diffusion can use both sides; full attention does more work per layer.                                |
+| Training target         | Next character at every position         | Clean character at masked positions only                              | Diffusion supervises fewer tokens per block on average but still processes the whole block.           |
+| Training FLOPs per step | Baseline                                 | About 5% more in this setup                                           | More attention entries are active, though projections dominate the step.                              |
+| Sampling                | One forward pass per generated character | Several passes over a block; many positions can be committed per pass | Diffusion can parallelize within a block, but pass count is variable and there is no causal KV cache. |
+| Natural strength        | Fluent left-to-right continuation        | Filling gaps and revising with two-sided context                      | The best objective depends on the task, not just on architecture.                                     |
 
 **Training cost is similar per step, but the supervision is not.** Both models process a 256-character block through the same transformer. Diffusion's fully bidirectional attention makes one step slightly more expensive in model FLOPs, about 5% here because attention is only part of the step. The more important difference is that diffusion receives gradients only on masked slots. Doubling diffusion steps would roughly match the number of loss-bearing characters, but it would also double the number of full transformer passes. That is why the notebook plots accuracy against cumulative FLOPs and training time, not only step count.
 
