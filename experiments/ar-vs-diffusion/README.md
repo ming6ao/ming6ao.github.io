@@ -32,7 +32,8 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 
 | File | Purpose |
 | --- | --- |
-| `model.py` | Shared tiny-diffusion backbone; `causal` selects AR or diffusion |
+| `model.py` | Shared tiny-diffusion backbone with `GPT` and `Diffusion` subclasses |
+| `model_loader.py` | Optional override that installs an edited model module for a worker |
 | `data.py` | Tiny Shakespeare download, checksum, tokenizer, splits, fixed windows |
 | `evaluate.py` | Common next-character accuracy and diffusion denoising accuracy |
 | `flops.py` | Analytic model FLOPs and MFU |
@@ -45,10 +46,18 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 
 Open `notebooks/ar-vs-diffusion-colab.ipynb` in Colab with a GPU runtime. It
 clones this repository through `notebooks/_colab_setup.py`, downloads the
-Tiny Shakespeare release asset (SHA-256 checked), runs a full configuration by
-default, and prints the result tables and plots. The notebook's default
-`MODE="matched"` trains both arms for 10,000 steps; `MODE="upstream"` uses
-5,000 AR steps and 10,000 diffusion steps.
+Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
+plots.
+
+The shared backbone and the `GPT` and `Diffusion` definitions are editable
+notebook cells. Running those cells saves their source, and the next cell
+assembles it into `notebook_model.py` and loads it. Smoke and full training
+workers receive that file through `launch.py --model-file`, so edits change the
+training run. Each assembled model hash gets its own `model-<hash>/` output
+directory, with smoke results under `model-<hash>/smoke/`; editing the model
+therefore does not reuse old full runs. Within one model hash, a smoke cell
+first runs both arms with the small 60-step preset, then the next cell trains
+both full arms for 2,000 steps each.
 
 ## Local checks
 
@@ -64,15 +73,13 @@ python test_harness.py
 # Fast CPU check (about 10 seconds)
 python launch.py --gpu -1 --preset smoke --seeds 0 --out results_smoke
 
-# Full upstream recipe on one GPU
-python launch.py --gpu 0 --preset full --ar-steps 5000 --diff-steps 10000 --out results_upstream
-
-# Full compute-matched run (same step cap for both; 10,000 is the upstream diffusion budget)
-python launch.py --gpu 0 --preset full --steps 10000 --seeds 0,1,2 --out results_matched
+# Full 2,000-step run on one GPU (same step cap for both arms)
+python launch.py --gpu 0 --preset full --steps 2000 --seeds 0,1,2 --out results_2k
 ```
 
 `launch.py` passes unrecognized flags through to `train.py`, for example
-`--precision fp32`, `--lr 3e-4`, `--peak-tflops 65`, or `--resume`.
+`--precision fp32`, `--lr 3e-4`, `--peak-tflops 65`, or `--resume`. To run with
+an alternate model module, pass `--model-file path/to/model.py` to `launch.py`.
 
 ## Metrics
 
@@ -87,8 +94,7 @@ the final step) test accuracy.
 - **MFU:** `model FLOPs / (training-step seconds * peak FLOP/s)`. Peaks for T4,
   L4, A100, and V100 are looked up for the resolved precision; override with
   `--peak-tflops` on other devices.
-- **Upstream 5k/10k budget:** doubling diffusion steps roughly matches the
-  number of loss-bearing tokens, not compute. At the same step count, the
-  diffusion step costs about 5% more model FLOPs because its attention is
-  bidirectional; the matched comparison plots accuracy against cumulative FLOPs
-  and step time.
+- **Equal step budget:** the notebook trains both arms for 2,000 steps. At the
+  same step count, the diffusion step costs about 5% more model FLOPs because
+  its attention is bidirectional, so the notebook plots accuracy against both
+  cumulative FLOPs and step time.

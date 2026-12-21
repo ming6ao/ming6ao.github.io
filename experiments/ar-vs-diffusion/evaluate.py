@@ -5,12 +5,12 @@ from __future__ import annotations
 import torch
 
 from data import CharData, full_block_windows, next_char_windows
-from model import Model, block_mask_token
+from model import block_mask_token
 
 
 @torch.no_grad()
 def common_next_accuracy(
-    model: Model,
+    model: torch.nn.Module,
     data: CharData,
     arch: str,
     split: str,
@@ -56,7 +56,7 @@ def common_next_accuracy(
 
 @torch.no_grad()
 def diffusion_denoise_accuracy(
-    model: Model,
+    model: torch.nn.Module,
     data: CharData,
     split: str,
     rates: tuple[float, ...] = (0.25, 0.5, 0.75),

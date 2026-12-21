@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import subprocess
 import time
@@ -22,6 +23,11 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import torch
+
+from model_loader import MODEL_FILE_ENV, install_model_override
+
+# Install before importing modules that do `from model import ...`.
+install_model_override()
 
 from data import load_data, sample_train_batch
 from evaluate import common_next_accuracy, diffusion_denoise_accuracy
@@ -153,6 +159,9 @@ def truncate_metrics(path: Path, keep_through_step: int) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    model_file = os.environ.get(MODEL_FILE_ENV)
+    if model_file:
+        print(f"[{args.arch}] using edited model: {model_file}", flush=True)
     preset = PRESETS[args.preset]
     steps = args.steps if args.steps is not None else preset["steps"][args.arch]
     lr = args.lr if args.lr is not None else preset["lr"]
@@ -288,6 +297,7 @@ def main(argv: list[str] | None = None) -> None:
         "python": platform.python_version(),
         "git_commit": git_commit(),
         "model": cfg.to_dict(),
+        "model_file": model_file,
         "n_params": n_params,
         "flops_per_step": flops_per_step,
         "dataset": {
