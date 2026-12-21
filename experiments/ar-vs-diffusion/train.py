@@ -33,40 +33,28 @@ from data import load_data, sample_train_batch
 from evaluate import common_next_accuracy, diffusion_denoise_accuracy
 from flops import mfu as compute_mfu
 from flops import train_flops_per_step
-from model import ModelConfig, build_model, count_parameters
+from model import (
+    ModelConfig,
+    build_model,
+    count_parameters,
+    sample_diffusion_mask,
+)
 
-PRESETS = {
-    # Tiny CPU check. Same code path, much smaller model and data blocks.
-    "smoke": {
-        "model": {"n_layer": 2, "n_embd": 64, "n_head": 2, "block_size": 64},
-        "batch_size": 16,
-        "eval_batch_size": 32,
-        "steps": {"ar": 60, "diffusion": 60},
-        "eval_every": 20,
-        "lr": 3e-3,
-        "eval_stride": 128,
-        "denoise_windows": 128,
-        "timing_warmup": 5,
-    },
-    # nathanrs/tiny-diffusion v2.0.0 defaults. The upstream recipe uses
-    # 5,000 AR steps and 10,000 diffusion steps.
-    "full": {
-        "model": {"n_layer": 6, "n_embd": 384, "n_head": 6, "block_size": 256},
-        "batch_size": 64,
-        "eval_batch_size": 64,
-        "steps": {"ar": 5000, "diffusion": 10000},
-        "eval_every": 500,
-        "lr": 3e-4,
-        "eval_stride": 32,
-        "denoise_windows": 1024,
-        "timing_warmup": 20,
-    },
+CONFIG = {
+    "model": {"n_layer": 6, "n_embd": 384, "n_head": 6, "block_size": 256},
+    "batch_size": 64,
+    "eval_batch_size": 64,
+    "steps": 2000,
+    "eval_every": 500,
+    "lr": 3e-4,
+    "eval_stride": 32,
+    "denoise_windows": 1024,
+    "timing_warmup": 20,
 }
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--preset", choices=sorted(PRESETS), default="full")
     p.add_argument("--arch", choices=["ar", "diffusion"], required=True)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default="results")
@@ -163,19 +151,18 @@ def main(argv: list[str] | None = None) -> None:
     model_file = os.environ.get(MODEL_FILE_ENV)
     if model_file:
         print(f"[{args.arch}] using edited model: {model_file}", flush=True)
-    preset = PRESETS[args.preset]
-    steps = args.steps if args.steps is not None else preset["steps"][args.arch]
-    lr = args.lr if args.lr is not None else preset["lr"]
-    batch_size = args.batch_size if args.batch_size is not None else preset["batch_size"]
-    eval_every = args.eval_every if args.eval_every is not None else preset["eval_every"]
-    eval_stride = args.eval_stride if args.eval_stride is not None else preset["eval_stride"]
+    steps = args.steps if args.steps is not None else CONFIG["steps"]
+    lr = args.lr if args.lr is not None else CONFIG["lr"]
+    batch_size = args.batch_size if args.batch_size is not None else CONFIG["batch_size"]
+    eval_every = args.eval_every if args.eval_every is not None else CONFIG["eval_every"]
+    eval_stride = args.eval_stride if args.eval_stride is not None else CONFIG["eval_stride"]
     denoise_windows = (
         args.denoise_windows
         if args.denoise_windows is not None
-        else preset["denoise_windows"]
+        else CONFIG["denoise_windows"]
     )
     timing_warmup = (
-        args.timing_warmup if args.timing_warmup is not None else preset["timing_warmup"]
+        args.timing_warmup if args.timing_warmup is not None else CONFIG["timing_warmup"]
     )
     if eval_every <= 0 or steps <= 0:
         raise ValueError("steps and eval_every must be positive")
@@ -192,7 +179,7 @@ def main(argv: list[str] | None = None) -> None:
         raise ValueError("this GPU does not support bfloat16 autocast")
 
     data = load_data(args.data)
-    cfg = ModelConfig(vocab_size=data.vocab_size, **preset["model"])
+    cfg = ModelConfig(vocab_size=data.vocab_size, **CONFIG["model"])
     run_dir = Path(args.out) / args.arch / f"seed{args.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
     metrics_path = run_dir / "metrics.jsonl"
@@ -279,7 +266,6 @@ def main(argv: list[str] | None = None) -> None:
         "arch": args.arch,
         "seed": args.seed,
         "resumed": resumed,
-        "preset": args.preset,
         "steps": steps,
         "batch_size": batch_size,
         "block_size": cfg.block_size,
@@ -348,7 +334,14 @@ def main(argv: list[str] | None = None) -> None:
 
     for step in range(start_step + 1, steps + 1):
         x, y, mask = sample_train_batch(
-            data, args.arch, batch_size, cfg.block_size, data_gen, noise_gen, device
+            data,
+            args.arch,
+            batch_size,
+            cfg.block_size,
+            data_gen,
+            noise_gen,
+            device,
+            mask_fn=sample_diffusion_mask,
         )
         sync(device)
         t0 = time.perf_counter()
@@ -402,21 +395,21 @@ def main(argv: list[str] | None = None) -> None:
         eval_t0 = time.perf_counter()
         val_acc = common_next_accuracy(
             model, data, args.arch, "val", device,
-            batch_size=preset["eval_batch_size"], stride=eval_stride,
+            batch_size=CONFIG["eval_batch_size"], stride=eval_stride,
         )
         test_acc = None
         denoise_acc = None
         if is_final:
             test_acc = common_next_accuracy(
                 model, data, args.arch, "test", device,
-                batch_size=preset["eval_batch_size"], stride=eval_stride,
+                batch_size=CONFIG["eval_batch_size"], stride=eval_stride,
             )
             if args.arch == "diffusion":
                 denoise_acc = diffusion_denoise_accuracy(
                     model, data, "test", device=device,
                     stride=max(16, eval_stride * 2),
                     max_windows=denoise_windows,
-                    batch_size=preset["eval_batch_size"],
+                    batch_size=CONFIG["eval_batch_size"],
                     seed=args.seed,
                 )
         eval_s += time.perf_counter() - eval_t0

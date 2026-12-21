@@ -27,7 +27,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gpu", type=int, default=0, help="CUDA index; -1 selects CPU")
     p.add_argument("--seeds", default="0", help="comma separated seeds")
     p.add_argument("--archs", default="ar,diffusion", help="comma separated arms")
-    p.add_argument("--preset", choices=["smoke", "full"], default="full")
     p.add_argument("--out", default="results")
     p.add_argument("--steps", type=int, default=None, help="override both arms")
     p.add_argument("--ar-steps", type=int, default=None)
@@ -52,7 +51,7 @@ def run_one(cmd: list[str], log_path: Path, env: dict[str, str]) -> int:
             bufsize=1,
         )
         assert proc.stdout is not None
-        for line in proc.stdout:
+        for line in iter(proc.stdout.readline, ""):
             log.write(line)
             log.flush()
             print(line, end="", flush=True)
@@ -117,21 +116,23 @@ def main() -> None:
         for arch in order:
             run_dir = out_root / arch / f"seed{seed}"
             run_dir.mkdir(parents=True, exist_ok=True)
-            if args.skip_done and (run_dir / "done.json").exists():
-                print(f"[launch] skip {arch} seed {seed}: done.json exists", flush=True)
-                continue
             steps = args.steps
             if arch == "ar" and args.ar_steps is not None:
                 steps = args.ar_steps
             if arch == "diffusion" and args.diff_steps is not None:
                 steps = args.diff_steps
+            done_path = run_dir / "done.json"
+            if args.skip_done and done_path.exists():
+                done = json.loads(done_path.read_text())
+                done_step = done.get("step", 0)
+                if steps is None or done_step >= steps:
+                    print(f"[launch] skip {arch} seed {seed}: done.json exists", flush=True)
+                    continue
 
             cmd = [
                 sys.executable,
                 str(HERE / "train.py"),
                 *passthrough,
-                "--preset",
-                args.preset,
                 "--arch",
                 arch,
                 "--seed",

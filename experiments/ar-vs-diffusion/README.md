@@ -33,7 +33,7 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 | File | Purpose |
 | --- | --- |
 | `transformer.py` | Shared transformer backbone, configuration, and model factories |
-| `model.py` | Default `GPT` and `Diffusion` arms built on `transformer.py` |
+| `model.py` | Default `GPT` and `Diffusion` arms and `sample_diffusion_mask` |
 | `lab.py` | Notebook helpers: save model cells, assemble/run, results, samples |
 | `model_loader.py` | Optional override that installs an edited model module for a worker |
 | `data.py` | Tiny Shakespeare download, checksum, tokenizer, splits, fixed windows |
@@ -51,16 +51,17 @@ clones this repository through `notebooks/_colab_setup.py`, downloads the
 Tiny Shakespeare release asset (SHA-256 checked), and prints result tables and
 plots.
 
-The notebook shows only the editable `GPT` and `Diffusion` loss definitions.
-The shared backbone lives in `transformer.py`, and `lab.py` handles saving the
-model cells, assembling them into `notebook_model.py`, launching training,
-plotting results, and loading samples. Smoke and full training workers receive
-the assembled file through `launch.py --model-file`, so edits change the
-training run. Each assembled model hash gets its own `model-<hash>/` output
-directory, with smoke results under `model-<hash>/smoke/`; editing the model
-therefore does not reuse old full runs. A smoke cell first runs both arms with
-the small 60-step preset, then the next cell trains both full arms for 2,000
-steps each.
+The notebook has one editable cell defining the `GPT` and `Diffusion` losses and
+`sample_diffusion_mask`, which chooses the boolean mask positions replaced by the
+mask token during diffusion training. The shared backbone lives in
+`transformer.py`, and `lab.py` handles saving the model cell, assembling and
+verifying `notebook_model.py`, launching training, plotting results, and loading
+samples. Training workers receive the assembled file through
+`launch.py --model-file`, so edits to losses or masking change the training run.
+Each assembled model hash gets its own `model-<hash>/` output directory, so
+editing the model does not reuse old runs. The notebook's run cell calls
+`lab.run(steps=..., device=...)` to train both arms for 2,000 steps each; pass a
+smaller `steps=` value or a different torch device to tune it.
 
 ## Local checks
 
@@ -73,11 +74,11 @@ cd experiments/ar-vs-diffusion
 # Correctness checks
 python test_harness.py
 
-# Fast CPU check (about 10 seconds)
-python launch.py --gpu -1 --preset smoke --seeds 0 --out results_smoke
+# Short CPU check
+python launch.py --gpu -1 --steps 2 --seeds 0 --out results_check
 
 # Full 2,000-step run on one GPU (same step cap for both arms)
-python launch.py --gpu 0 --preset full --steps 2000 --seeds 0,1,2 --out results_2k
+python launch.py --gpu 0 --steps 2000 --seeds 0,1,2 --out results_2k
 ```
 
 `launch.py` passes unrecognized flags through to `train.py`, for example

@@ -31,6 +31,12 @@ class GPT(Transformer):
         return logits, loss
 
 
+def sample_diffusion_mask(batch_size, block_size, generator, device):
+    """Sample a boolean (batch, block) mask for diffusion training."""
+    mask_probs = torch.rand(batch_size, 1, generator=generator, device=device)
+    return torch.rand(batch_size, block_size, generator=generator, device=device) < mask_probs
+
+
 class Diffusion(Transformer):
     """Bidirectional masked-token model."""
 
