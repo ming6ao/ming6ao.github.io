@@ -2,8 +2,8 @@
 
 The architecture follows nathanrs/tiny-diffusion v2.0.0:
 RoPE, QK RMSNorm, functional RMSNorm, a ReLU-squared MLP, and untied
-input/output embeddings. The autoregressive and diffusion models differ only
-in the attention mask and in how the loss is applied.
+input/output embeddings. ``GPT`` and ``Diffusion`` share the transformer trunk
+and differ only in the attention mask and in how the loss is applied.
 
 Upstream source: https://github.com/nathanrs/tiny-diffusion
 Pinned commit: 667853bc829192637ef932692f32aa82b6f09b5a (MIT license).
@@ -50,6 +50,11 @@ def apply_rotary_emb(
     y1 = x1 * cos + x2 * sin
     y2 = x1 * (-sin) + x2 * cos
     return torch.cat([y1, y2], 3).to(x.dtype)
+
+
+def block_mask_token(logits: torch.Tensor, mask_token_id: int) -> torch.Tensor:
+    """Prevent a model from predicting the reserved mask symbol."""
+    return logits.index_fill(-1, torch.tensor([mask_token_id], device=logits.device), float("-inf"))
 
 
 class MultiHeadAttention(nn.Module):
@@ -108,16 +113,14 @@ class Block(nn.Module):
         return x
 
 
-class Model(nn.Module):
-    """The tiny-diffusion backbone with one switch: causal or bidirectional."""
+class Transformer(nn.Module):
+    """Shared transformer trunk; subclasses choose the mask and loss."""
 
-    def __init__(self, cfg: ModelConfig, arch: str) -> None:
+    causal = False
+
+    def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
-        if arch not in ("ar", "diffusion"):
-            raise ValueError(f"unknown arch: {arch}")
         self.cfg = cfg
-        self.arch = arch
-        self.causal = arch == "ar"
         self.mask_token_id = cfg.vocab_size - 1
 
         self.token_emb = nn.Embedding(cfg.vocab_size, cfg.n_embd)
@@ -150,12 +153,7 @@ class Model(nn.Module):
         cos, sin = freqs.cos(), freqs.sin()
         return cos[None, :, None, :], sin[None, :, None, :]
 
-    def forward(
-        self,
-        idx: torch.Tensor,
-        targets: torch.Tensor | None = None,
-        mask: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    def forward_logits(self, idx: torch.Tensor) -> torch.Tensor:
         b, t = idx.size()
         if t > self.cfg.block_size:
             raise ValueError(f"sequence length {t} exceeds block_size {self.cfg.block_size}")
@@ -164,49 +162,72 @@ class Model(nn.Module):
         for block in self.blocks:
             x = block(x, cos_sin)
         x = norm(x)
-        logits = self.lm_head(x)  # (B, T, V); computed at every position
+        return self.lm_head(x)  # (B, T, V); computed at every position
 
+
+class GPT(Transformer):
+    """Causal language model: next-character cross-entropy at every position."""
+
+    causal = True
+
+    def forward(
+        self,
+        idx: torch.Tensor,
+        targets: torch.Tensor | None = None,
+        mask: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        logits = self.forward_logits(idx)
         if targets is None:
             return logits, None
-
-        if self.arch == "ar":
-            # Upstream gpt.py has no mask token. The shared vocabulary adds one
-            # reserved row, so block it from the softmax to keep AR identical
-            # to the 65-character model.
-            logits = block_mask_token(logits, self.mask_token_id)
-            loss = F.cross_entropy(
-                logits.reshape(-1, logits.shape[-1]), targets.reshape(-1)
-            )
-        else:
-            if mask is None:
-                raise ValueError("diffusion loss requires a mask")
-            logits_flat = logits.reshape(-1, logits.shape[-1])
-            targets_flat = targets.reshape(-1)
-            mask_flat = mask.reshape(-1)
-            per_token = F.cross_entropy(
-                logits_flat, targets_flat, reduction="none"
-            )
-            # Upstream loss: mean CE over all masked tokens in the batch.
-            loss = (per_token * mask_flat).sum() / mask_flat.sum().clamp(min=1)
+        # Upstream gpt.py has no mask token. The shared vocabulary adds one
+        # reserved row, so block it from the softmax to keep AR identical to
+        # the 65-character model.
+        logits = block_mask_token(logits, self.mask_token_id)
+        loss = F.cross_entropy(
+            logits.reshape(-1, logits.shape[-1]), targets.reshape(-1)
+        )
         return logits, loss
 
 
-def block_mask_token(logits: torch.Tensor, mask_token_id: int) -> torch.Tensor:
-    """Prevent a model from predicting the reserved mask symbol."""
-    return logits.index_fill(-1, torch.tensor([mask_token_id], device=logits.device), float("-inf"))
+class Diffusion(Transformer):
+    """Bidirectional masked-token model: cross-entropy on masked positions."""
+
+    def forward(
+        self,
+        idx: torch.Tensor,
+        targets: torch.Tensor | None = None,
+        mask: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        logits = self.forward_logits(idx)
+        if targets is None:
+            return logits, None
+        if mask is None:
+            raise ValueError("diffusion loss requires a mask")
+        per_token = F.cross_entropy(
+            logits.reshape(-1, logits.shape[-1]),
+            targets.reshape(-1),
+            reduction="none",
+        )
+        # Upstream loss: mean CE over all masked tokens in the batch.
+        mask_flat = mask.reshape(-1)
+        loss = (per_token * mask_flat).sum() / mask_flat.sum().clamp(min=1)
+        return logits, loss
 
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-def build_model(cfg: ModelConfig, arch: str, seed: int | None = None) -> Model:
+def build_model(cfg: ModelConfig, arch: str, seed: int | None = None) -> Transformer:
     """Build one arm. With a seed, both arms start from identical weights."""
+    classes = {"ar": GPT, "diffusion": Diffusion}
+    if arch not in classes:
+        raise ValueError(f"unknown arch: {arch}")
     if seed is not None:
         torch.manual_seed(seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
-    return Model(cfg, arch)
+    return classes[arch](cfg)
 
 
 def shared_state_equal(

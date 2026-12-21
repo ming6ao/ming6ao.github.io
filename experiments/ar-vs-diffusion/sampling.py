@@ -16,12 +16,12 @@ import torch
 from torch.nn import functional as F
 
 from data import CharData
-from model import Model, block_mask_token
+from model import block_mask_token
 
 
 @torch.no_grad()
 def sample_ar(
-    model: Model,
+    model: torch.nn.Module,
     data: CharData,
     max_new_tokens: int = 240,
     prompt_len: int = 16,
@@ -62,7 +62,7 @@ def sample_ar(
 
 @torch.no_grad()
 def sample_diffusion(
-    model: Model,
+    model: torch.nn.Module,
     data: CharData,
     max_new_tokens: int = 240,
     prompt_len: int = 16,

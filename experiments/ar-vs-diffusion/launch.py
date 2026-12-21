@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+from model_loader import MODEL_FILE_ENV
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -30,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--steps", type=int, default=None, help="override both arms")
     p.add_argument("--ar-steps", type=int, default=None)
     p.add_argument("--diff-steps", type=int, default=None)
+    p.add_argument("--model-file", default=None, help="alternate model module source")
     p.add_argument("--skip-done", action="store_true")
     return p
 
@@ -102,6 +105,11 @@ def main() -> None:
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if args.model_file:
+        model_file = Path(args.model_file).resolve()
+        if not model_file.is_file():
+            raise SystemExit(f"model file not found: {model_file}")
+        env[MODEL_FILE_ENV] = str(model_file)
 
     failed = False
     for seed in seeds:
