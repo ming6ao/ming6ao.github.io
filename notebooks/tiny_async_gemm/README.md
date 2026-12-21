@@ -254,6 +254,7 @@ tiny_async_gemm_colab.ipynb  # guided CPU-only Colab labs
 
 ## Running in Colab
 
-The notebook uses `notebooks/_colab_setup.py` to locate the package in a local
-checkout or sparse-clone the repository into `/content`. It runs entirely on
-CPU, including when the runtime has a T4 GPU.
+The notebook installs the `colab-setup` package from this repository and calls
+`setup_notebook` to locate the package in a local checkout or sparse-clone the
+repository into `/content`. It runs entirely on CPU, including when the
+runtime has a T4 GPU.
