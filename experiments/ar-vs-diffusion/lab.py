@@ -185,7 +185,7 @@ class NotebookLab:
             print(f"FLOPs per step ({arch}): {f / 1e12:.3f} x 10^12")
         print(f"sample mask density: {100 * mask.float().mean().item():.1f}%")
 
-    def _launch(self, steps, seeds, out, skip_done):
+    def _launch(self, steps, seeds, out, skip_done, resume=False):
         self._require_model()
         cmd = [
             sys.executable,
@@ -204,6 +204,8 @@ class NotebookLab:
             cmd += ["--peak-tflops", str(self.peak_tflops)]
         if skip_done:
             cmd.append("--skip-done")
+        if resume:
+            cmd.append("--resume")
 
         # Pipe child output through Python so it renders in Jupyter/Colab cell
         # output (a child inheriting stdout would bypass IPython's OutStream).
@@ -227,8 +229,12 @@ class NotebookLab:
         if code != 0:
             raise subprocess.CalledProcessError(code, cmd)
 
-    def run(self, steps=None, device=torch.device("cpu")):
-        """Train both arms on ``device``; ``steps`` defaults to ``self.steps``."""
+    def run(self, steps=None, device=torch.device("cpu"), resume=True):
+        """Train both arms on ``device``; ``steps`` defaults to ``self.steps``.
+
+        With ``resume=True`` (the default), workers continue from the latest
+        saved ``last.pt`` checkpoint instead of restarting from step 0.
+        """
         device = torch.device(device)
         if device.type == "cuda":
             if not torch.cuda.is_available():
@@ -249,6 +255,7 @@ class NotebookLab:
             self.seeds,
             self.out,
             skip_done=True,
+            resume=resume,
         )
 
     def _read_json(self, path):
@@ -264,7 +271,12 @@ class NotebookLab:
         return [row for row in rows if row.get("val_acc") is not None]
 
     def show_results(self):
-        """Print completed full-run summaries and save accuracy curves."""
+        """Print completed-run summaries and plot validation accuracy curves.
+
+        Partial runs with saved evaluation rows are plotted too, so a shortened
+        or interrupted run still produces a figure. The plot is saved to
+        ``self.out / "accuracy_curves.png"`` and displayed inline.
+        """
         self._require_model()
         import matplotlib.pyplot as plt
 
@@ -275,40 +287,55 @@ class NotebookLab:
                 if done is not None:
                     runs[arch, seed] = done
 
-        if not runs:
-            print("No finished full runs in", self.out)
+        metrics = {
+            arch: [
+                rows
+                for rows in (self._read_metrics(arch, seed) for seed in self.seeds)
+                if rows
+            ]
+            for arch in ARCHS
+        }
+        if not runs and not any(metrics[arch] for arch in ARCHS):
+            print("No finished runs or saved evaluation points in", self.out)
+            print(
+                "done.json is written after the final training step, and "
+                "metrics.jsonl at each evaluation. Re-run lab.run(...) to "
+                "resume or complete training, then rerun this cell."
+            )
             return
 
-        print(
-            f"{'arm':<10}{'seed':>5}{'steps':>7}{'val':>8}{'test':>8}"
-            f"{'ms':>8}{'tok/s':>8}{'MFU':>7}"
-        )
-        for (arch, seed), row in runs.items():
-            mfu = "-" if row.get("mfu") is None else f"{100 * row['mfu']:.1f}%"
+        if runs:
             print(
-                f"{arch:<10}{seed:>5}{row['step']:>7}{row['val_acc']:>8.4f}"
-                f"{row['test_acc']:>8.4f}{row['step_ms']:>8.2f}"
-                f"{row['processed_tokens_per_s']:>8.0f}{mfu:>7}"
+                f"{'arm':<10}{'seed':>5}{'steps':>7}{'val':>8}{'test':>8}"
+                f"{'ms':>8}{'tok/s':>8}{'MFU':>7}"
             )
+            for (arch, seed), row in runs.items():
+                mfu = "-" if row.get("mfu") is None else f"{100 * row['mfu']:.1f}%"
+                print(
+                    f"{arch:<10}{seed:>5}{row['step']:>7}{row['val_acc']:>8.4f}"
+                    f"{row['test_acc']:>8.4f}{row['step_ms']:>8.2f}"
+                    f"{row['processed_tokens_per_s']:>8.0f}{mfu:>7}"
+                )
 
-        for arch in ARCHS:
-            rows = [row for (a, _), row in runs.items() if a == arch]
-            if not rows:
-                continue
-            mfus = [row["mfu"] for row in rows if row.get("mfu") is not None]
-            mfu = f"{100 * statistics.mean(mfus):.1f}%" if mfus else "-"
-            test = statistics.mean(row["test_acc"] for row in rows)
-            print(f"mean {arch}: test={test:.4f} MFU={mfu}")
+            for arch in ARCHS:
+                rows = [row for (a, _), row in runs.items() if a == arch]
+                if not rows:
+                    continue
+                mfus = [row["mfu"] for row in rows if row.get("mfu") is not None]
+                mfu = f"{100 * statistics.mean(mfus):.1f}%" if mfus else "-"
+                test = statistics.mean(row["test_acc"] for row in rows)
+                print(f"mean {arch}: test={test:.4f} MFU={mfu}")
 
-        for (arch, seed), row in runs.items():
-            if arch == "diffusion" and row.get("denoise_acc"):
-                acc = {k: round(v, 4) for k, v in row["denoise_acc"].items()}
-                print(f"denoise seed {seed}: {acc}")
+            for (arch, seed), row in runs.items():
+                if arch == "diffusion" and row.get("denoise_acc"):
+                    acc = {k: round(v, 4) for k, v in row["denoise_acc"].items()}
+                    print(f"denoise seed {seed}: {acc}")
+        else:
+            print("No finished runs yet; plotting partial validation curves.")
 
         fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), constrained_layout=True)
         for arch in ARCHS:
-            series = [self._read_metrics(arch, seed) for seed in self.seeds]
-            series = [rows for rows in series if rows]
+            series = metrics[arch]
             for rows in series:
                 y = [100 * row["val_acc"] for row in rows]
                 axes[0].plot(
@@ -316,12 +343,16 @@ class NotebookLab:
                     y,
                     color=COLORS[arch],
                     alpha=0.25,
+                    marker="o",
+                    markersize=3,
                 )
                 axes[1].plot(
                     [row["train_s"] / 60 for row in rows],
                     y,
                     color=COLORS[arch],
                     alpha=0.25,
+                    marker="o",
+                    markersize=3,
                 )
             by_step = [{row["step"]: row for row in rows} for rows in series]
             if not by_step:
@@ -331,8 +362,24 @@ class NotebookLab:
                 y = 100 * statistics.mean(row["val_acc"] for row in picked)
                 x = statistics.mean(row["cumulative_flops"] for row in picked) / 1e15
                 t = statistics.mean(row["train_s"] for row in picked) / 60
-                axes[0].plot(x, y, color=COLORS[arch], lw=2.4, label=arch)
-                axes[1].plot(t, y, color=COLORS[arch], lw=2.4, label=arch)
+                axes[0].plot(
+                    x,
+                    y,
+                    color=COLORS[arch],
+                    lw=2.4,
+                    marker="o",
+                    markersize=5,
+                    label=arch,
+                )
+                axes[1].plot(
+                    t,
+                    y,
+                    color=COLORS[arch],
+                    lw=2.4,
+                    marker="o",
+                    markersize=5,
+                    label=arch,
+                )
 
         for ax, xlabel, title in (
             (axes[0], "Cumulative model FLOPs (10^15)", "Accuracy vs. training compute"),
@@ -344,8 +391,11 @@ class NotebookLab:
                 title=title,
             )
             ax.grid(alpha=0.25)
-            ax.legend()
-        fig.savefig(self.out / "accuracy_curves.png", dpi=160)
+            if ax.get_legend_handles_labels()[0]:
+                ax.legend()
+        path = self.out / "accuracy_curves.png"
+        fig.savefig(path, dpi=160)
+        print("saved", path)
         plt.show()
 
     def show_samples(self):
