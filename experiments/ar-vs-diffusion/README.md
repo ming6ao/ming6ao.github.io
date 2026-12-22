@@ -51,6 +51,13 @@ installs the `colab-setup` package from this repository, sparse-clones the
 experiment files, downloads the Tiny Shakespeare release asset (SHA-256
 checked), and prints result tables and plots.
 
+The committed notebook stores no cell outputs, so its Colab page shows no plots
+until the run cell completes in a live runtime. `lab.show_results()` plots saved
+evaluation points even for partial runs, saves `accuracy_curves.png` in the
+model-hash output directory, and prints that path for downloading into the post.
+Plot markers are included so a single evaluation point (for example the 60-step
+quick check) is still visible.
+
 The shared notebook setup helpers live under `src/setup/` in the `colab-setup`
 package. The first code cell imports `open_notebook_lab` from `setup` after
 installing the package; local development can instead run `pip install -e .`
@@ -78,8 +85,10 @@ not reuse old runs.
 
 The notebook has two separate run cells: a commented-out 60-step quick check and
 an active 2,000-step full run. Both call `lab.run(steps=..., device=...)` to
-train both arms. Run only one of them; clear the output directory or restart
-the runtime before switching from the quick check to the full run.
+train both arms. Run only one of them at a time. Training resumes from `last.pt`
+automatically, so re-running the cell continues an interrupted run, and
+switching from the quick check to the full run finishes the remaining steps.
+Delete the `model-<hash>/` output directory to start from scratch.
 
 ## Local checks
 
