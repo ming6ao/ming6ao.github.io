@@ -8,7 +8,7 @@ export default defineAstroPaperConfig({
     tagline: "Machine Learning Systems",
     description:
       "Machine learning systems: training kernels, GPU efficiency, and the software stack that runs large models.",
-    author: "Ming Gao",
+    author: "ming6ao",
     profile: "https://github.com/ming6ao",
     repo: "https://github.com/ming6ao/ming6ao.github.io",
     ogImage: "default-og.jpg",
@@ -36,12 +36,10 @@ export default defineAstroPaperConfig({
     {
       name: "github",
       url: "https://github.com/ming6ao",
-      linkTitle: "Ming Gao on GitHub",
     },
     {
       name: "x",
       url: "https://x.com/ming0gao",
-      linkTitle: "Ming Gao on X",
     },
   ],
   shareLinks: [

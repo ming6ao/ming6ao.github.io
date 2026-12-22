@@ -1,6 +1,5 @@
 ---
 title: "How Efficient GEMMs Are Actually Built: Tiling, Pipelines, and Tensor Cores"
-author: Ming Gao
 pubDatetime: 2026-12-15T18:30:00-08:00
 status: published
 tags:

@@ -1,6 +1,5 @@
 ---
 title: "Diffusion Language Models, Gently: Masks, Timesteps, and Conditioning"
-author: Ming Gao
 pubDatetime: 2026-12-20T09:00:00-08:00
 status: draft
 tags:
