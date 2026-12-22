@@ -1,6 +1,5 @@
 ---
 title: "Bitwise Determinism in LLM Inference: From Non-Associativity to KL0"
-author: Ming Gao
 pubDatetime: 2026-12-15T15:20:00-08:00
 status: published
 tags:
