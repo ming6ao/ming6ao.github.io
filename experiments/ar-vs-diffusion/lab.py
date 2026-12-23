@@ -20,6 +20,8 @@ from pathlib import Path
 import torch
 from IPython import get_ipython
 
+from model_loader import MODEL_FILE_ENV
+
 ARCHS = ("ar", "diffusion")
 COLORS = {"ar": "#2563eb", "diffusion": "#dc2626"}
 CELL_MARKER = "# === end of editable model cell ==="
@@ -116,6 +118,7 @@ class NotebookLab:
         self.model = None
         self.model_file = self.results_root / "notebook_model.py"
         self.model_file.write_text(self._model_source(parts))
+        os.environ[MODEL_FILE_ENV] = str(self.model_file)
 
         digest = hashlib.sha256(self.model_file.read_bytes()).hexdigest()[:8]
         self.out = self.results_root / f"model-{digest}"
@@ -229,12 +232,11 @@ class NotebookLab:
         if code != 0:
             raise subprocess.CalledProcessError(code, cmd)
 
-    def run(self, steps=None, device=torch.device("cpu"), resume=True):
-        """Train both arms on ``device``; ``steps`` defaults to ``self.steps``.
+    def arm_order(self, seed):
+        """Return the arm order used for a seed (same alternation as launch.py)."""
+        return list(ARCHS) if seed % 2 == 0 else list(reversed(ARCHS))
 
-        With ``resume=True`` (the default), workers continue from the latest
-        saved ``last.pt`` checkpoint instead of restarting from step 0.
-        """
+    def _resolve_device(self, device):
         device = torch.device(device)
         if device.type == "cuda":
             if not torch.cuda.is_available():
@@ -244,12 +246,36 @@ class NotebookLab:
                     f"(torch {torch.__version__}, CUDA {torch.version.cuda})"
                 )
             index = 0 if device.index is None else device.index
-            self.device = torch.device(f"cuda:{index}")
-        elif device.type == "cpu":
-            self.device = device
-        else:
+            device = torch.device(f"cuda:{index}")
+        elif device.type != "cpu":
             raise ValueError(f"unsupported device: {device}")
+        self.device = device
+        return device
 
+    def trainer(self, arch, seed, steps=None, device="cuda"):
+        """Create one arm/seed Trainer; call restore() to resume its checkpoint."""
+        self._require_model()
+        import train
+
+        device = self._resolve_device(device)
+        return train.Trainer(
+            arch,
+            seed,
+            steps=self.steps if steps is None else int(steps),
+            out=self.out,
+            device=device,
+            precision=self.precision,
+            peak_tflops=self.peak_tflops,
+            log_every=self.log_every,
+        )
+
+    def run(self, steps=None, device=torch.device("cpu"), resume=True):
+        """Train both arms on ``device``; ``steps`` defaults to ``self.steps``.
+
+        With ``resume=True`` (the default), workers continue from the latest
+        saved ``last.pt`` checkpoint instead of restarting from step 0.
+        """
+        self._resolve_device(device)
         self._launch(
             self.steps if steps is None else int(steps),
             self.seeds,
@@ -299,7 +325,7 @@ class NotebookLab:
             print("No finished runs or saved evaluation points in", self.out)
             print(
                 "done.json is written after the final training step, and "
-                "metrics.jsonl at each evaluation. Re-run lab.run(...) to "
+                "metrics.jsonl at each evaluation. Re-run the training loop to "
                 "resume or complete training, then rerun this cell."
             )
             return

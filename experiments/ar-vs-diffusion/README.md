@@ -34,12 +34,12 @@ bound, and its validation loss is not comparable to AR's next-token loss.
 | --- | --- |
 | `transformer.py` | Shared transformer backbone, configuration, and model factories |
 | `model.py` | Default `GPT` and `Diffusion` arms and `sample_diffusion_mask` |
-| `lab.py` | Notebook helpers: save model cells, assemble/run, results, samples |
+| `lab.py` | Notebook helpers: save model cells, assemble/verify, trainers, results, samples |
 | `model_loader.py` | Optional override that installs an edited model module for a worker |
 | `data.py` | Tiny Shakespeare download, checksum, tokenizer, splits, fixed windows |
 | `evaluate.py` | Common next-character accuracy and diffusion denoising accuracy |
 | `flops.py` | Analytic model FLOPs and MFU |
-| `train.py` | One arm: training, evaluation, step-only timing, checkpoints |
+| `train.py` | One arm: `Trainer` loop, evaluation, step-only timing, checkpoints, CLI |
 | `launch.py` | Sequential single-GPU runner; alternates arm order across seeds |
 | `sampling.py` | Qualitative AR and confidence-based block diffusion samplers |
 | `test_harness.py` | Small correctness checks |
@@ -77,17 +77,36 @@ positions; AR receives `mask=None` and applies next-character cross-entropy
 everywhere.
 
 `lab.py` handles saving the model cell, assembling and verifying
-`notebook_model.py`, launching training, plotting results, and loading samples.
-Training workers receive the assembled file through `launch.py --model-file`,
-so edits to losses or masking change the training run. Each assembled model
-hash gets its own `model-<hash>/` output directory, so editing the model does
-not reuse old runs.
+`notebook_model.py`, creating trainers for the visible notebook loop, plotting
+results, and loading samples. The assembled model is installed as the active
+`model` module, so edits to losses or masking change the training run. Each
+assembled model hash gets its own `model-<hash>/` output directory, so editing
+the model does not reuse old runs. The standalone CLI uses `launch.py
+--model-file` to pass the same file to workers.
 
-The notebook has two separate run cells: a commented-out 60-step quick check and
-an active 2,000-step full run. Both call `lab.run(steps=..., device=...)` to
-train both arms. Run only one of them at a time. Training resumes from `last.pt`
-automatically, so re-running the cell continues an interrupted run, and
-switching from the quick check to the full run finishes the remaining steps.
+The notebook has two run sections that execute in order. The 60-step quick-check
+cell trains both arms and immediately shows its results and samples. The
+2,000-step full-run cell then resumes from those checkpoints and finishes the
+remaining steps, followed by the final results and samples cell.
+
+The training loop is visible directly in the notebook:
+
+```python
+for seed in lab.seeds:
+    for arch in lab.arm_order(seed):
+        trainer = lab.trainer(arch, seed, steps=..., device="cuda")
+        start_step = trainer.restore()
+        for step in range(start_step + 1, target_steps + 1):
+            trainer.train_step(step)
+            if step % trainer.eval_every == 0 or step == target_steps:
+                trainer.evaluate_and_checkpoint(step)
+        trainer.finish()
+```
+
+`restore()` loads `<model-dir>/<arch>/seed<seed>/last.pt` when present and
+returns its saved step; otherwise it returns 0. `evaluate_and_checkpoint()`
+writes evaluation metrics and overwrites `last.pt` at each evaluation and at
+the final step. The full run therefore starts at step 61 after the quick run.
 Delete the `model-<hash>/` output directory to start from scratch.
 
 ## Local checks
