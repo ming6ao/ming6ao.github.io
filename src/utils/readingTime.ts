@@ -6,6 +6,7 @@
 export function getReadingTime(body: string | undefined): number {
   const text = (body ?? "")
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<[^>]+>/g, " ")
     .replace(/`[^`]*`/g, " ")
     .replace(/\$\$[\s\S]*?\$\$/g, " ")
     .replace(/\$[^$\n]+\$/g, " ")
