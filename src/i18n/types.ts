@@ -20,15 +20,23 @@ export interface UIStrings {
   };
   nav: {
     label: string;
-    writing: string;
+    blogs: string;
+    notebooks: string;
     github: string;
+    x: string;
   };
   home: {
     socialLinks: string;
-    writing: string;
+    blogs: string;
+  };
+  notebooks: {
+    title: string;
+    description: string;
+    openInColab: string;
+    viewOnGitHub: string;
   };
   footer: {
-    licenseWriting: string;
+    licenseBlogs: string;
     licenseCode: string;
     source: string;
   };

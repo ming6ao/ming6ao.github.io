@@ -9,10 +9,14 @@ import type { ResolvedAstroPaperConfig } from "./types/config";
 import { PUBLIC_GOOGLE_SITE_VERIFICATION } from "astro:env/client";
 
 const DEFAULT_OG_IMAGE = "default-og.jpg";
+const socials = userConfig.socials ?? [];
+const githubProfile = socials.find(social => social.name === "github")?.url;
 
 const config: ResolvedAstroPaperConfig = {
   site: {
     ...userConfig.site,
+    headerTitle: userConfig.site.headerTitle ?? userConfig.site.title,
+    profile: githubProfile,
     tagline: userConfig.site.tagline ?? "Machine Learning Systems",
     ogImage: userConfig.site.ogImage ?? DEFAULT_OG_IMAGE,
     lang: userConfig.site.lang ?? "en",
@@ -30,7 +34,7 @@ const config: ResolvedAstroPaperConfig = {
     dynamicOgImage: userConfig.features?.dynamicOgImage ?? true,
     editPost: userConfig.features?.editPost ?? { enabled: false },
   },
-  socials: userConfig.socials ?? [],
+  socials,
   shareLinks: userConfig.shareLinks ?? [],
 };
 

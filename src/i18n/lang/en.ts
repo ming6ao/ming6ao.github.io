@@ -22,15 +22,24 @@ export default {
   },
   nav: {
     label: "Primary",
-    writing: "Writing",
+    blogs: "Blogs",
+    notebooks: "Notebooks",
     github: "GitHub",
+    x: "X",
   },
   home: {
     socialLinks: "Social Links",
-    writing: "Writing",
+    blogs: "Blogs",
+  },
+  notebooks: {
+    title: "Notebooks",
+    description:
+      "Runnable companion notebooks for the posts, with simulations, labs, and benchmarks.",
+    openInColab: "Open in Colab",
+    viewOnGitHub: "View on GitHub",
   },
   footer: {
-    licenseWriting: "Writing: CC BY 4.0",
+    licenseBlogs: "Blogs: CC BY 4.0",
     licenseCode: "Code: MIT",
     source: "Source",
   },

@@ -1,17 +1,17 @@
 interface SiteConfig {
   /** Deployed URL of the site, e.g. "https://example.com" */
   url: string;
-  /** Blog title shown in header and meta tags */
+  /** Blog title used in meta tags and as the default header title */
   title: string;
-  /** Short focus label shown beside the site title and on cards */
+  /** Longer blog title shown in the header, defaults to title */
+  headerTitle?: string;
+  /** Short focus label shown on cards and OG images */
   tagline?: string;
   /** Short description used in SEO meta tags */
   description: string;
   /** Default post author name */
   author: string;
-  /** Author profile URL (used in structured data) */
-  profile?: string;
-  /** Source repository URL (used in footer and license links) */
+  /** Source repository URL (used for notebook and edit links) */
   repo?: string;
   /** Fallback OG image filename in /public, e.g. "og.jpg" */
   ogImage?: string;
@@ -98,6 +98,7 @@ type ResolvedSiteConfig = Required<
     SiteConfig,
     | "url"
     | "title"
+    | "headerTitle"
     | "tagline"
     | "description"
     | "author"
@@ -107,7 +108,10 @@ type ResolvedSiteConfig = Required<
     | "ogImage"
   >
 > &
-  Pick<SiteConfig, "profile" | "repo" | "googleVerification">;
+  Pick<SiteConfig, "repo" | "googleVerification"> & {
+    /** Author profile URL, derived from the GitHub entry in socials */
+    profile?: string;
+  };
 
 export interface ResolvedAstroPaperConfig {
   site: ResolvedSiteConfig;
