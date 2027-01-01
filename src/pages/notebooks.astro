@@ -1,0 +1,91 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import { useTranslations } from "@/i18n";
+import { getNotebooks } from "@/utils/getNotebooks";
+import config from "@/config";
+
+const { site } = config;
+const locale = Astro.currentLocale ?? site.lang;
+const t = useTranslations(locale);
+
+if (!site.repo) {
+  throw new Error("site.repo is required to build notebook links.");
+}
+
+const notebooks = getNotebooks(site.repo);
+const linkClass =
+  "hover:text-accent underline decoration-border underline-offset-4 transition-colors";
+---
+
+<Layout
+  title={`${t.notebooks.title} | ${site.title}`}
+  description={t.notebooks.description}
+>
+  <Header />
+  <main id="main-content" class="app-layout my-1 flex-1">
+    <div class="mx-auto w-full max-w-[660px]">
+      <section class="pt-12 pb-10">
+        <div class="border-border border-b pb-8">
+          <h1
+            class="text-foreground text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
+            {t.notebooks.title}
+          </h1>
+          <p class="text-muted-foreground mt-3 text-[15px] leading-6">
+            {t.notebooks.description}
+          </p>
+        </div>
+
+        <ul class="mt-2">
+          {
+            notebooks.map(notebook => (
+              <li class="border-border border-b py-7 last:border-b-0">
+                <article class="flex flex-col gap-2">
+                  <h2 class="text-foreground text-lg leading-snug font-semibold tracking-tight sm:text-xl">
+                    <a
+                      href={notebook.colabUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="hover:text-accent transition-colors"
+                    >
+                      {notebook.title}
+                    </a>
+                  </h2>
+                  <p class="text-muted-foreground font-mono text-xs">
+                    {notebook.path}
+                  </p>
+                  {notebook.summary && (
+                    <p class="text-muted-foreground text-[15px] leading-6">
+                      {notebook.summary}
+                    </p>
+                  )}
+                  <div class="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                    <a
+                      href={notebook.colabUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class={linkClass}
+                    >
+                      {t.notebooks.openInColab}{" "}
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                    <a
+                      href={notebook.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class={linkClass}
+                    >
+                      {t.notebooks.viewOnGitHub}{" "}
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  </div>
+                </article>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    </div>
+  </main>
+</Layout>

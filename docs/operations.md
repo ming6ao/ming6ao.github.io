@@ -56,12 +56,12 @@ Most settings live in `astro-paper.config.ts`.
 | Field                | Description                                                       |
 | -------------------- | ----------------------------------------------------------------- |
 | `url`                | Deployed origin, used for canonical links and the sitemap.        |
-| `title`              | Site name in the header and as the default page title.            |
-| `tagline`            | Short focus label shown on the homepage and OG cards.             |
+| `title`              | Site name used in metadata and as the default header title.       |
+| `headerTitle`        | Longer title shown in the header. Defaults to `title`.            |
+| `tagline`            | Short focus label shown on cards and OG images.                   |
 | `description`        | Default description for pages that do not set their own.          |
 | `author`             | Default post author.                                              |
-| `profile`            | Author profile URL, used for the GitHub link and structured data. |
-| `repo`               | Source repository URL, used for footer source and license links.  |
+| `repo`               | Source repository URL, used for notebook, source, and edit links. |
 | `ogImage`            | Fallback social image in `public/`. Defaults to `default-og.jpg`. |
 | `lang`, `timezone`   | Language and display timezone. Default to `en` and `UTC`.         |
 | `dir`                | Text direction. Defaults to `ltr`.                                |
@@ -84,7 +84,8 @@ The site is intentionally light-only. There is no theme toggle or dark palette.
 
 Both arrays reference an icon by `name`, matching a file in
 `src/assets/icons/socials/`. Available icons are `github`, `x`, `linkedin`,
-`mail`, and `telegram`.
+`mail`, and `telegram`. The `github` entry in `socials` is the single source for
+the GitHub profile URL used by the header, structured data, and author metadata.
 
 ```ts
 socials: [
@@ -110,17 +111,21 @@ code blocks, and math display.
 
 ### Navigation and wording
 
-The header shows the site title beside the primary navigation: Writing and
-GitHub (from `site.profile`). To add a section, create the page under
-`src/pages/`, add a label to `src/i18n/lang/en.ts`, and add a link in
-`src/components/Header.astro`.
+The header shows `site.headerTitle` beside the primary navigation: Blogs,
+Notebooks, GitHub, and X. The GitHub and X links come from `socials`. To add a
+section, create the page under `src/pages/`, add a label to
+`src/i18n/lang/en.ts`, and add a link in `src/components/Header.astro`.
+
+The `/notebooks/` page is generated at build time from the `.ipynb` files under
+`notebooks/`. New notebooks appear there automatically, with links to Colab and
+GitHub.
 
 All interface text, including navigation labels and accessibility strings, is
 in `src/i18n/lang/en.ts`. The footer is a compact single row with the
 copyright, license notes, and source repository link.
 
 The site deliberately has no search, archive, or tag pages. Posts are listed on
-the home page, newest first, with pagination. Tags are frontmatter metadata:
+the Blogs home page, newest first, with pagination. Tags are frontmatter metadata:
 they render as labels on cards and post pages and are included in structured data
 keywords.
 

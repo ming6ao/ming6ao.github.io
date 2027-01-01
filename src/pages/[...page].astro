@@ -21,11 +21,7 @@ const { site } = config;
 const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);
 const homePath = getRelativeLocaleUrl(locale, "");
-const githubUrl = site.profile;
-const xUrl = config.socials.find(social => social.name === "x")?.url;
 const isFirstPage = page.currentPage === 1;
-const linkClass =
-  "hover:text-foreground underline decoration-border underline-offset-4 transition-colors";
 ---
 
 <Layout
@@ -41,49 +37,11 @@ const linkClass =
     class="app-layout my-1 flex-1"
   >
     <div class="mx-auto w-full max-w-[660px]">
-      {
-        isFirstPage && (
-          <section class="border-border border-b pt-12 pb-8 sm:pt-16">
-            <p class="text-accent font-mono text-[11px] tracking-[0.18em] uppercase">
-              {site.tagline}
-            </p>
-            <h1 class="text-foreground mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              {site.author}
-            </h1>
-            <div class="text-muted-foreground mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              {githubUrl && (
-                <a
-                  href={githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class={linkClass}
-                >
-                  {t.nav.github}
-                </a>
-              )}
-              {xUrl && (
-                <a
-                  href={xUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class={linkClass}
-                >
-                  X
-                </a>
-              )}
-            </div>
-          </section>
-        )
-      }
-
-      <section
-        id="posts"
-        class:list={["pb-10", isFirstPage ? "pt-8" : "pt-12"]}
-      >
+      <section id="posts" class="pt-12 pb-10">
         <h2
           class="text-muted-foreground mb-2 font-mono text-[11px] tracking-[0.16em] uppercase"
         >
-          {t.home.writing}
+          {t.home.blogs}
         </h2>
         <ul>
           {page.data.map(data => <Card variant="h3" {...data} />)}

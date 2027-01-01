@@ -5,11 +5,11 @@ export default defineAstroPaperConfig({
     // User site served at the domain root, so no base path is needed.
     url: "https://ming6ao.github.io",
     title: "ming6ao",
+    headerTitle: "ming6ao's blogs on Machine Learning Systems",
     tagline: "Machine Learning Systems",
     description:
       "Machine learning systems: training kernels, GPU efficiency, and the software stack that runs large models.",
     author: "ming6ao",
-    profile: "https://github.com/ming6ao",
     repo: "https://github.com/ming6ao/ming6ao.github.io",
     ogImage: "default-og.jpg",
     lang: "en",
